@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useConfirm } from '../providers/ConfirmProvider.jsx';
 import { useAuth } from '../lib/auth.jsx';
 import { api } from '../lib/api.js';
@@ -50,7 +50,12 @@ function Take({ id, onClose }) {
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
   const [msg, setMsg] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const submit = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
     try {
       setResult(
         await api.post(`/quizzes/${id}/attempt`, {
@@ -59,6 +64,9 @@ function Take({ id, onClose }) {
       );
     } catch (err) {
       setMsg(errMsg(err));
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
   return (
@@ -74,7 +82,10 @@ function Take({ id, onClose }) {
               <p className="font-display text-3xl font-bold text-brand">
                 {result.score}/{result.total}
               </p>
-              <p className="mt-3 text-sm text-ink-soft">Your attempt has been recorded.</p>
+              <p className="mt-3 text-sm text-ink-soft">
+                This attempt is recorded. Your best score is {result.bestScore}/{result.total}.
+                {' '}{result.attemptsRemaining} attempt{result.attemptsRemaining === 1 ? '' : 's'} remaining.
+              </p>
             </>
           )}
           <button className="btn-primary mt-4 w-full" onClick={onClose}>
@@ -83,7 +94,9 @@ function Take({ id, onClose }) {
         </div>
       ) : (
         <div className="max-h-[65vh] space-y-4 overflow-y-auto">
-          <p className="text-sm text-ink-soft">You can attempt this quiz only once.</p>
+          <p className="text-sm text-ink-soft">
+            Attempt {data.attemptsUsed + 1} of {data.attemptLimit}. Your highest score is recorded.
+          </p>
           {data.questions.map((q, i) => (
             <fieldset key={i}>
               <legend className="mb-1 font-medium">
@@ -103,8 +116,8 @@ function Take({ id, onClose }) {
             </fieldset>
           ))}
           <Notice error>{msg}</Notice>
-          <button className="btn-primary w-full" onClick={submit}>
-            Submit answers
+          <button className="btn-primary w-full" onClick={submit} disabled={submitting}>
+          {submitting ? 'Submitting…' : 'Submit attempt'}
           </button>
         </div>
       )}
@@ -275,10 +288,15 @@ export default function Quizzes() {
                 header: 'Result',
                 cell: (q) =>
                   q.attempt ? (
-                    <Badge>{`${q.attempt.score}/${q.attempt.total}`}</Badge>
-                  ) : (
-                    <Badge>Not taken</Badge>
-                  ),
+                      <div>
+                        <Badge>{`Best ${q.attempt.score}/${q.attempt.total}`}</Badge>
+                        <p className="mt-1 text-xs text-ink-soft">
+                          {q.attemptsUsed}/{q.attemptLimit} attempts
+                        </p>
+                      </div>
+                    ) : (
+                      <Badge>Not taken</Badge>
+                    ),
               },
           { header: 'Created', cell: (q) => fmtDate(q.createdAt) },
           {
@@ -293,16 +311,19 @@ export default function Quizzes() {
                     Delete
                   </button>
                 </div>
-              ) : q.attempt ? (
-                q.reviewEnabled && (
-                  <button className="text-brand" onClick={() => setReviewing(q.id)}>
-                    Review
-                  </button>
-                )
               ) : (
-                <button className="btn-primary" onClick={() => setTaking(q.id)}>
-                  Take quiz
-                </button>
+                <div className="flex flex-wrap gap-3 text-sm">
+                  {q.attemptsUsed < q.attemptLimit && (
+                    <button className="text-brand" onClick={() => setTaking(q.id)}>
+                      {q.attemptsUsed ? 'Retake quiz' : 'Take quiz'}
+                    </button>
+                  )}
+                  {q.attempt && q.reviewEnabled && (
+                    <button className="text-brand" onClick={() => setReviewing(q.id)}>
+                      Review best
+                    </button>
+                  )}
+                </div>
               ),
           },
         ]}
@@ -337,6 +358,7 @@ export default function Quizzes() {
             rows={attempts.rows}
             columns={[
               { header: 'Student', cell: (a) => a.student?.user?.name ?? a.student ?? '—' },
+              { header: 'Attempt', cell: (a) => a.attemptNumber },
               { header: 'Score', cell: (a) => `${a.score}/${a.total}` },
             ]}
           />
