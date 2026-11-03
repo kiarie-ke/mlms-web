@@ -62,7 +62,7 @@ export default function Administration() {
     try {
       const r = await api.post('/admin/users', form);
       setCreated({
-        text: `Created. Default password (must be changed on first sign-in): ${r.temporaryPassword}`,
+        text: `Created. Temporary password (must be changed on first sign-in): ${r.temporaryPassword}`,
         error: false,
       });
       users.reload();
