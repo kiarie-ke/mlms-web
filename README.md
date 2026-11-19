@@ -1,6 +1,24 @@
 # MODARA LMS Web
 
+[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-38B2AC?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
+[![PWA](https://img.shields.io/badge/PWA-Installable-5A0FC8?logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
+[![Hosted on Vercel](https://img.shields.io/badge/Vercel-Deployed-000000?logo=vercel&logoColor=white)](https://lms.modarainstitute.co.ke)
+
 React 18 and Vite frontend for the MODARA Learning Management System. Tailwind CSS provides styling, and the app can be installed as a Progressive Web App.
+
+## Portals & Features
+
+- **Administrator:** Cohort management, admissions, fee invoicing, attendance tracking, and staff accounts.
+- **Instructor:** Lesson notes with rich-text editor, assignments grading, quizzes, and cohort announcements.
+- **Student:** Modular learning paths, code playground, assignment submissions, fee balance, and verifiable certificates.
+- **Interactive Code Playground:** In-browser Monaco editor with live HTML/CSS/JS preview and WebContainers.
+- **Installable PWA:** Works as a standalone desktop and mobile application via HTTPS.
+
+## Live Application
+
+- **Production Portal:** [https://lms.modarainstitute.co.ke](https://lms.modarainstitute.co.ke)
 
 ## Requirements
 
@@ -34,3 +52,15 @@ Run the login and role-route smoke tests with:
 ```sh
 npm test
 ```
+
+## Architecture
+
+![LMS frontend architecture](docs/architecture.svg)
+
+## Developed By
+
+Developed and maintained by **Kenneth Kiarie** for the **MODARA School**.
+
+- **GitHub:** [@kiarie-ke](https://github.com/kiarie-ke)
+- **Live Platform:** [lms.modarainstitute.co.ke](https://lms.modarainstitute.co.ke)
+- **Contact:** [mwangikennethkiarie@gmail.com](mailto:mwangikennethkiarie@gmail.com)
