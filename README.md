@@ -53,6 +53,11 @@ Run the login and role-route smoke tests with:
 npm test
 ```
 
+On successful tests and build on `main`, the web workflow can notify the API repository's
+deployment workflow. Configure the `API_REPOSITORY_DISPATCH_TOKEN` Actions secret in this
+repository with a fine-grained token that has Contents: write access only to `kiarie-ke/mlms-api`.
+The API workflow reruns both repositories' checks before deploying to the VPS.
+
 ## Architecture
 
 ![LMS frontend architecture](docs/architecture.svg)
