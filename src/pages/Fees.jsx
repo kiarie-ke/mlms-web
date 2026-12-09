@@ -6,6 +6,9 @@ import { Badge, Field, Loading, Modal, Notice, PageHeader, Select, Stat, Table, 
 import { errMsg, fmtDate, kes } from '../lib/format.js';
 
 const METHODS = ['CASH', 'BANK', 'MPESA', 'OTHER'];
+const MONTHLY_FEE = 8000;
+const MAX_DISCOUNT = 4000;
+const monthlyTitle = (planTitle = 'Monthly tuition') => `${planTitle} - ${new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(new Date())}`;
 const bal = (i) => i.amount - i.discount - i.paid;
 
 function Student() {
@@ -67,9 +70,13 @@ function Admin() {
   return (
     <>
       <PageHeader title="Fees & payments">
-        <button className="btn-ghost" onClick={() => open('plan')}>New plan</button>
-        <button className="btn-primary" onClick={() => open('invoice')}>New invoice</button>
+        <button className="btn-ghost" onClick={() => open('plan', { title: 'Monthly tuition', amount: MONTHLY_FEE })}>New plan</button>
+        <button className="btn-primary" onClick={() => open('invoice', { title: monthlyTitle(), amount: MONTHLY_FEE, discount: 0 })}>New invoice</button>
       </PageHeader>
+      <p className="mb-4 rounded-xl border border-brand/15 bg-brand/5 px-4 py-3 text-sm text-ink-soft">
+        Monthly tuition is KES 8,000 per student. Discounts can be up to KES 4,000 per monthly invoice.
+        Admins create and assign each month&apos;s invoices manually.
+      </p>
       <div className="mb-4 flex gap-2">
         {['invoices', 'plans'].map((t) => <button key={t} className={tab === t ? 'btn-primary' : 'btn-ghost'} onClick={() => setTab(t)}>{t === 'invoices' ? 'Invoices' : 'Fee plans'}</button>)}
       </div>
@@ -94,7 +101,7 @@ function Admin() {
           { header: 'Plan', cell: (p) => p.title },
           { header: 'Course', cell: (p) => p.course?.title ?? '—' },
           { header: 'Amount', cell: (p) => kes(p.amount) },
-          { header: '', cell: (p) => <button className="btn-ghost" onClick={() => open('assign', { id: p.id })}>Assign to cohort</button> },
+          { header: '', cell: (p) => <button className="btn-ghost" onClick={() => open('assign', { id: p.id, title: monthlyTitle(p.title), discount: 0 })}>Assign to cohort</button> },
         ]} />
       )}
       {modal && (
@@ -106,7 +113,7 @@ function Admin() {
                 {students.data?.map((s) => <option key={s.id} value={s.id}>{s.user.name}</option>)}
               </Select>
             )}
-            {(modal === 'invoice' || modal === 'plan') && <Field label="Title" required value={form.title ?? ''} onChange={set('title')} />}
+            {['invoice', 'plan', 'assign'].includes(modal) && <Field label="Title" required value={form.title ?? ''} onChange={set('title')} />}
             {modal === 'plan' && (
               <Select label="Course (optional)" value={form.courseId ?? ''} onChange={set('courseId')}>
                 <option value="">Any</option>
@@ -119,8 +126,8 @@ function Admin() {
                 {cohorts.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </Select>
             )}
-            {['invoice', 'plan', 'pay'].includes(modal) && <Field label="Amount (KES)" type="number" min="1" required value={form.amount ?? ''} onChange={set('amount')} />}
-            {['invoice', 'discount', 'assign'].includes(modal) && <Field label="Discount (KES)" type="number" min="0" value={form.discount ?? ''} onChange={set('discount')} />}
+            {['invoice', 'plan', 'pay'].includes(modal) && <Field label={modal === 'plan' ? 'Monthly amount (KES)' : 'Amount (KES)'} type="number" min="1" step="1" required value={form.amount ?? ''} onChange={set('amount')} />}
+            {['invoice', 'discount', 'assign'].includes(modal) && <Field label={`Discount (KES, max ${MAX_DISCOUNT.toLocaleString()})`} type="number" min="0" max={MAX_DISCOUNT} step="1" value={form.discount ?? ''} onChange={set('discount')} />}
             {['invoice', 'discount', 'assign'].includes(modal) && <Field label="Due date" type="date" value={form.dueDate ?? ''} onChange={set('dueDate')} />}
             {modal === 'pay' && (
               <>
