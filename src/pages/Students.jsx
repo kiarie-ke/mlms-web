@@ -17,6 +17,7 @@ export default function Students() {
   const atRisk = useFetch('/students/at-risk');
   const cohorts = useFetch('/cohorts');
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(empty);
   const [msg, setMsg] = useState({ text: '', error: false });
   const [q, setQ] = useState('');
@@ -48,6 +49,17 @@ export default function Students() {
   const save = async (e) => {
     e.preventDefault();
     try {
+      if (editingId) {
+        await api.patch(`/students/${editingId}`, {
+          name: form.name,
+          email: form.email,
+          phone: form.phone.trim() || null,
+        });
+        setOpen(false);
+        setEditingId(null);
+        reload();
+        return;
+      }
       const body = { ...form };
       if (!body.cohortId) delete body.cohortId;
       if (!body.phone) delete body.phone;
@@ -88,7 +100,7 @@ export default function Students() {
           </select>
         )}
         {admin && cohortFilter && <button className="btn-ghost" onClick={autoAssign}>Split evenly</button>}
-        {admin && <button className="btn-primary" onClick={() => { setMsg({ text: '' }); setOpen(true); }}>Add student</button>}
+        {admin && <button className="btn-primary" onClick={() => { setEditingId(null); setForm(empty); setMsg({ text: '', error: false }); setOpen(true); }}>Add student</button>}
       </PageHeader>
       <section className="mb-8" aria-labelledby="student-follow-up-heading">
         <div className="mb-3">
@@ -170,6 +182,12 @@ export default function Students() {
                   <option value="" disabled>Move to cohort…</option>
                   {cohorts.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
+                <button className="text-sm text-brand" onClick={() => {
+                  setEditingId(s.id);
+                  setForm({ name: s.user.name, email: s.user.email, phone: s.phone ?? '', cohortId: '' });
+                  setMsg({ text: '', error: false });
+                  setOpen(true);
+                }}>Edit details</button>
                 <button className="text-sm text-red-600" onClick={() => remove(s)}>Delete</button>
               </div>
             ),
@@ -177,17 +195,19 @@ export default function Students() {
         ]}
       />
       {open && (
-        <Modal title="Add student" onClose={() => setOpen(false)}>
+        <Modal title={editingId ? 'Edit student details' : 'Add student'} onClose={() => { setOpen(false); setEditingId(null); }}>
           <form onSubmit={save}>
             <Field label="Full name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
             <Field label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
             <Field label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-            <Select label="Cohort" value={form.cohortId} onChange={(e) => setForm({ ...form, cohortId: e.target.value })}>
-              <option value="">None</option>
-              {cohorts.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </Select>
+            {!editingId && (
+              <Select label="Cohort" value={form.cohortId} onChange={(e) => setForm({ ...form, cohortId: e.target.value })}>
+                <option value="">None</option>
+                {cohorts.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </Select>
+            )}
             <Notice error={msg.error}>{msg.text}</Notice>
-            <button className="btn-primary w-full">Create student</button>
+            <button className="btn-primary w-full">{editingId ? 'Save changes' : 'Create student'}</button>
           </form>
         </Modal>
       )}
