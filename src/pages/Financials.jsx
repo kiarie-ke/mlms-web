@@ -1,5 +1,5 @@
 import { Loading, PageHeader, Stat, Table, useFetch } from '../components/ui.jsx';
-import { fmtDate, kes } from '../lib/format.js';
+import { fmtDateOnly, kes } from '../lib/format.js';
 
 export default function Financials() {
   const { data, error } = useFetch('/financials');
@@ -30,7 +30,7 @@ export default function Financials() {
       </div>
       <h2 className="mb-3 mt-8 text-lg font-semibold">Transactions</h2>
       <Table rows={data.transactions} columns={[
-        { header: 'Date', cell: (t) => fmtDate(t.createdAt ?? t.date) },
+        { header: 'Date paid', cell: (t) => fmtDateOnly(t.date) },
         { header: 'Student', cell: (t) => t.student ?? t.invoice?.student?.user?.name ?? '—' },
         { header: 'Method', cell: (t) => t.method },
         { header: 'Reference', cell: (t) => t.reference || '—' },

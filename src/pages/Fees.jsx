@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { useAuth } from '../lib/auth.jsx';
 import { api } from '../lib/api.js';
 import { Badge, Field, Loading, Modal, Notice, PageHeader, Select, Stat, Table, useFetch } from '../components/ui.jsx';
-import { errMsg, fmtDate, kes } from '../lib/format.js';
+import { errMsg, fmtDate, fmtDateOnly, kes } from '../lib/format.js';
 
 const METHODS = ['CASH', 'BANK', 'MPESA', 'OTHER'];
 const MONTHLY_FEE = 8000;
@@ -26,7 +26,7 @@ function Student() {
         { header: 'Balance', cell: (i) => kes(i.status === 'VOID' ? 0 : bal(i)) },
         { header: 'Due', cell: (i) => fmtDate(i.dueDate) },
         { header: 'Status', cell: (i) => <Badge>{i.status}</Badge> },
-        { header: 'Payments', cell: (i) => i.payments.map((p) => `${fmtDate(p.createdAt)}: ${kes(p.amount)} (${p.method})`).join('; ') || '—' },
+        { header: 'Payments', cell: (i) => i.payments.map((p) => `${fmtDateOnly(p.paidAt)}: ${kes(p.amount)} (${p.method})`).join('; ') || '—' },
       ]} />
       <p className="mt-3 text-sm text-ink-soft">Pay at the school office or by bank transfer; the office records your payment here.</p>
     </>
@@ -45,6 +45,8 @@ function Admin() {
   const [msg, setMsg] = useState('');
   const open = (kind, initial = {}) => { setForm(initial); setMsg(''); setModal(kind); };
   const num = (v) => Number(v || 0);
+  const today = new Date();
+  const todayDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -54,7 +56,7 @@ function Admin() {
     }
     try {
       const due = form.dueDate ? new Date(form.dueDate).toISOString() : undefined;
-      if (modal === 'pay') await api.post(`/fees/${form.id}/payments`, { amount: num(form.amount), method: form.method || 'CASH', reference: form.reference });
+      if (modal === 'pay') await api.post(`/fees/${form.id}/payments`, { amount: num(form.amount), method: form.method || 'CASH', reference: form.reference, paidAt: form.paidAt });
       if (modal === 'invoice') await api.post('/fees', { studentId: form.studentId, title: form.title, amount: num(form.amount), discount: num(form.discount), dueDate: due });
       if (modal === 'discount') await api.patch(`/fees/${form.id}`, { discount: num(form.discount), dueDate: due });
       if (modal === 'plan') await api.post('/fees/plans', { title: form.title, amount: num(form.amount), courseId: form.courseId || undefined });
@@ -103,12 +105,13 @@ function Admin() {
           { header: 'Invoice', cell: (i) => i.title },
           { header: 'Net', cell: (i) => kes(i.amount - i.discount) },
           { header: 'Paid', cell: (i) => kes(i.paid) },
+          { header: 'Last paid', cell: (i) => fmtDateOnly(i.payments?.[0]?.paidAt) },
           { header: 'Balance', cell: (i) => kes(i.status === 'VOID' ? 0 : bal(i)) },
           { header: 'Due', cell: (i) => fmtDate(i.dueDate) },
           { header: 'Status', cell: (i) => <Badge>{i.status}</Badge> },
           { header: 'Actions', cell: (i) => (
             <div className="flex gap-3 text-sm">
-              {i.status !== 'PAID' && i.status !== 'VOID' && <button className="text-brand" onClick={() => open('pay', { id: i.id, method: 'CASH', amount: bal(i) })}>Record payment</button>}
+              {i.status !== 'PAID' && i.status !== 'VOID' && <button className="text-brand" onClick={() => open('pay', { id: i.id, method: 'CASH', amount: bal(i), paidAt: todayDate })}>Record payment</button>}
               {i.status !== 'VOID' && <button className="text-brand" onClick={() => open('discount', { id: i.id, discount: i.discount })}>Discount</button>}
             </div>
           ) },
@@ -149,6 +152,7 @@ function Admin() {
             {['invoice', 'discount', 'assign'].includes(modal) && <Field label="Due date" type="date" value={form.dueDate ?? ''} onChange={set('dueDate')} />}
             {modal === 'pay' && (
               <>
+                <Field label="Date paid" type="date" required value={form.paidAt ?? ''} onChange={set('paidAt')} />
                 <Select label="Method" value={form.method} onChange={set('method')}>{METHODS.map((m) => <option key={m}>{m}</option>)}</Select>
                 <Field label="Reference" value={form.reference ?? ''} onChange={set('reference')} />
               </>
