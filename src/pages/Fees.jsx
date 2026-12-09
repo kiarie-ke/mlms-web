@@ -11,8 +11,66 @@ const MAX_DISCOUNT = 4000;
 const monthlyTitle = (planTitle = 'Monthly tuition') => `${planTitle} - ${new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(new Date())}`;
 const bal = (i) => i.amount - i.discount - i.paid;
 
+function ReceiptDialog({ receipt, onClose }) {
+  const { payment, invoice, copyLabel } = receipt;
+  const studentName = invoice.student?.user?.name ?? '—';
+  const details = [
+    ['STUDENT NAME', studentName],
+    ['INVOICE AMOUNT (KSh)', kes(invoice.amount)],
+    ['DISCOUNT GIVEN (KSh)', kes(invoice.discount)],
+    ['AMOUNT RECEIVED (KSh)', kes(payment.amount)],
+    ['MODE OF PAYMENT', payment.method],
+    ['RECEIVED BY', payment.recordedBy?.name ?? '—'],
+    ['BALANCE AFTER PAYMENT (KSh)', kes(Math.max(0, invoice.amount - invoice.discount - invoice.paid))],
+  ];
+
+  return (
+    <Modal title="Student fee receipt" onClose={onClose} wide>
+      <div className="receipt-print-scene">
+        <div className="receipt-printer print:hidden" aria-hidden="true">
+          <div className="receipt-printer-display">
+            <span className="receipt-printer-status"><span /> Receipt generated</span>
+            <div className="mt-3 flex items-end justify-between gap-3">
+              <span className="text-sm text-slate-300">Student fee payment</span>
+              <strong className="text-lg">{kes(payment.amount)}</strong>
+            </div>
+          </div>
+          <div className="receipt-printer-slot" />
+        </div>
+        <article id="receipt" className="receipt-paper mx-auto max-w-md border border-slate-200 bg-white p-6 text-slate-800 sm:p-8">
+          <header className="text-center">
+            <img src="/logo.png" alt="MODARA" className="mx-auto mb-2 h-16 w-auto object-contain" />
+            <h1 className="font-display text-xl font-bold tracking-widest">MODARA</h1>
+            <p className="text-[9px] tracking-[0.2em] text-slate-500">TECHNOLOGY AND DESIGN INSTITUTION</p>
+            <h2 className="mt-4 text-xl font-bold">STUDENT FEE RECEIPT</h2>
+            <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{copyLabel}</p>
+          </header>
+          <div className="mt-5 grid grid-cols-2 gap-3 bg-slate-100 p-3 text-xs">
+            <p><span className="font-semibold">Receipt No.</span> {`MOD-${payment.id.toUpperCase()}`}</p>
+            <p className="text-right"><span className="font-semibold">Date Paid</span> {fmtDateOnly(payment.paidAt)}</p>
+          </div>
+          <dl className="mt-4 border border-slate-200 text-xs">
+            {details.map(([label, value]) => (
+              <div key={label} className="grid min-h-11 grid-cols-2 border-b border-slate-200 last:border-b-0">
+                <dt className="flex items-center bg-slate-100 px-3 py-3 font-semibold">{label}</dt>
+                <dd className="flex items-center px-3 py-3">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-6 border-t border-sky-400 pt-3 text-center text-xs italic text-slate-500">Thank you for choosing Modara.</p>
+        </article>
+      </div>
+      <div className="mt-4 flex gap-2 print:hidden">
+        <button className="btn-primary flex-1" onClick={() => window.print()}>Print / save PDF</button>
+        <button className="btn-ghost" onClick={onClose}>Close</button>
+      </div>
+    </Modal>
+  );
+}
+
 function Student() {
   const { data, error } = useFetch('/fees/mine');
+  const [receipt, setReceipt] = useState(null);
   if (!data) return <Loading error={error} />;
   const owing = data.filter((i) => i.status !== 'VOID').reduce((s, i) => s + bal(i), 0);
   return (
@@ -26,9 +84,20 @@ function Student() {
         { header: 'Balance', cell: (i) => kes(i.status === 'VOID' ? 0 : bal(i)) },
         { header: 'Due', cell: (i) => fmtDate(i.dueDate) },
         { header: 'Status', cell: (i) => <Badge>{i.status}</Badge> },
-        { header: 'Payments', cell: (i) => i.payments.map((p) => `${fmtDateOnly(p.paidAt)}: ${kes(p.amount)} (${p.method})`).join('; ') || '—' },
+        { header: 'Payments / receipts', cell: (i) => (
+          <div className="space-y-2">
+            {i.payments.map((p) => (
+              <div key={p.id} className="flex flex-wrap items-center gap-2">
+                <span>{fmtDateOnly(p.paidAt)}: {kes(p.amount)} ({p.method})</span>
+                <button className="btn-ghost !px-2 !py-1 text-xs" onClick={() => setReceipt({ payment: p, invoice: i, copyLabel: 'STUDENT COPY' })}>View receipt</button>
+              </div>
+            ))}
+            {!i.payments.length && '—'}
+          </div>
+        ) },
       ]} />
       <p className="mt-3 text-sm text-ink-soft">Pay at the school office or by bank transfer; the office records your payment here.</p>
+      {receipt && <ReceiptDialog receipt={receipt} onClose={() => setReceipt(null)} />}
     </>
   );
 }
@@ -43,6 +112,8 @@ function Admin() {
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
   const [msg, setMsg] = useState('');
+  const [receipt, setReceipt] = useState(null);
+  const [receiptsFor, setReceiptsFor] = useState(null);
   const open = (kind, initial = {}) => { setForm(initial); setMsg(''); setModal(kind); };
   const num = (v) => Number(v || 0);
   const today = new Date();
@@ -56,7 +127,10 @@ function Admin() {
     }
     try {
       const due = form.dueDate ? new Date(form.dueDate).toISOString() : undefined;
-      if (modal === 'pay') await api.post(`/fees/${form.id}/payments`, { amount: num(form.amount), method: form.method || 'CASH', reference: form.reference, paidAt: form.paidAt });
+      if (modal === 'pay') {
+        const result = await api.post(`/fees/${form.id}/payments`, { amount: num(form.amount), method: form.method || 'CASH', reference: form.reference, paidAt: form.paidAt });
+        setReceipt({ payment: result.payment, invoice: result.payment.invoice, copyLabel: 'OFFICE COPY' });
+      }
       if (modal === 'invoice') await api.post('/fees', { studentId: form.studentId, title: form.title, amount: num(form.amount), discount: num(form.discount), dueDate: due });
       if (modal === 'discount') await api.patch(`/fees/${form.id}`, { discount: num(form.discount), dueDate: due });
       if (modal === 'plan') await api.post('/fees/plans', { title: form.title, amount: num(form.amount), courseId: form.courseId || undefined });
@@ -112,6 +186,7 @@ function Admin() {
           { header: 'Actions', cell: (i) => (
             <div className="flex gap-3 text-sm">
               {i.status !== 'PAID' && i.status !== 'VOID' && <button className="text-brand" onClick={() => open('pay', { id: i.id, method: 'CASH', amount: bal(i), paidAt: todayDate })}>Record payment</button>}
+              {!!i.payments?.length && <button className="text-brand" onClick={() => setReceiptsFor(i)}>Receipts ({i.payments.length})</button>}
               {i.status !== 'VOID' && <button className="text-brand" onClick={() => open('discount', { id: i.id, discount: i.discount })}>Discount</button>}
             </div>
           ) },
@@ -170,6 +245,22 @@ function Admin() {
           </form>
         </Modal>
       )}
+      {receiptsFor && (
+        <Modal title={`Receipts for ${receiptsFor.student.user.name}`} onClose={() => setReceiptsFor(null)}>
+          <div className="space-y-3">
+            {receiptsFor.payments.map((payment) => (
+              <div key={payment.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3">
+                <span>{fmtDateOnly(payment.paidAt)} · {kes(payment.amount)} · {payment.method}</span>
+                <button className="btn-ghost" onClick={() => {
+                  setReceipt({ payment, invoice: receiptsFor, copyLabel: 'OFFICE COPY' });
+                  setReceiptsFor(null);
+                }}>View receipt</button>
+              </div>
+            ))}
+          </div>
+        </Modal>
+      )}
+      {receipt && <ReceiptDialog receipt={receipt} onClose={() => setReceipt(null)} />}
     </>
   );
 }
