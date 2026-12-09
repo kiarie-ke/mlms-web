@@ -1,6 +1,15 @@
 import { Loading, PageHeader, Stat, Table, useFetch } from '../components/ui.jsx';
 import { fmtDateOnly, kes } from '../lib/format.js';
 
+const transactionColumns = [
+  { header: 'Date paid', cell: (t) => fmtDateOnly(t.date) },
+  { header: 'Student', cell: (t) => t.student ?? t.invoice?.student?.user?.name ?? '—' },
+  { header: 'Invoice', cell: (t) => typeof t.invoice === 'string' ? t.invoice : t.invoice?.title ?? '—' },
+  { header: 'Method', cell: (t) => t.method },
+  { header: 'Reference', cell: (t) => t.reference || '—' },
+  { header: 'Amount', cell: (t) => kes(t.amount) },
+];
+
 export default function Financials() {
   const { data, error } = useFetch('/financials');
   if (!data) return <Loading error={error} />;
@@ -14,7 +23,8 @@ export default function Financials() {
         <Stat label="Collected" value={kes(data.collected)} />
         <Stat label="Outstanding" value={kes(data.outstanding)} />
       </div>
-      <h2 className="mb-3 mt-8 text-lg font-semibold">Income by month</h2>
+      <p className="mt-3 text-xs text-ink-soft">Current totals include active invoices only. Payments on voided invoices remain in archived history below.</p>
+      <h2 className="mb-3 mt-8 text-lg font-semibold">Active income by month</h2>
       <div className="card space-y-2">
         {data.monthly.map((m) => {
           const v = m.total ?? m.amount ?? 0;
@@ -26,16 +36,22 @@ export default function Financials() {
             </div>
           );
         })}
-        {!data.monthly.length && <p className="text-sm text-ink-soft">No income recorded yet.</p>}
+        {!data.monthly.length && <p className="text-sm text-ink-soft">No income recorded against active invoices yet.</p>}
       </div>
-      <h2 className="mb-3 mt-8 text-lg font-semibold">Transactions</h2>
-      <Table rows={data.transactions} columns={[
-        { header: 'Date paid', cell: (t) => fmtDateOnly(t.date) },
-        { header: 'Student', cell: (t) => t.student ?? t.invoice?.student?.user?.name ?? '—' },
-        { header: 'Method', cell: (t) => t.method },
-        { header: 'Reference', cell: (t) => t.reference || '—' },
-        { header: 'Amount', cell: (t) => kes(t.amount) },
-      ]} />
+      <h2 className="mb-3 mt-8 text-lg font-semibold">Active transactions</h2>
+      <Table rows={data.transactions} columns={transactionColumns} />
+      {data.archivedTransactions.length > 0 && (
+        <details className="mt-8 rounded-2xl border border-line bg-white shadow-sm">
+          <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-5 py-4 font-semibold">
+            <span>Voided invoice payment history ({data.archivedPaymentCount})</span>
+            <span className="text-sm font-bold text-ink-soft">Archived collections: {kes(data.archivedCollected)}</span>
+          </summary>
+          <div className="border-t border-line p-4">
+            <p className="mb-3 text-sm text-ink-soft">These payments are preserved for reference but are excluded from current financial totals.</p>
+            <Table rows={data.archivedTransactions} columns={transactionColumns} />
+          </div>
+        </details>
+      )}
     </>
   );
 }

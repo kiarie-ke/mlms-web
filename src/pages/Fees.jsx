@@ -11,6 +11,70 @@ const MAX_DISCOUNT = 4000;
 const monthlyTitle = (planTitle = 'Monthly tuition') => `${planTitle} - ${new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(new Date())}`;
 const bal = (i) => i.amount - i.discount - i.paid;
 
+function playReceiptPrinterSound() {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const AudioContextClass = window.AudioContext;
+  if (!AudioContextClass) {
+    console.warn('Receipt printer sound is unavailable in this browser');
+    return;
+  }
+
+  let audio;
+  let closeRequested = false;
+  const closeAudio = () => {
+    if (!audio || closeRequested || audio.state === 'closed') return;
+    closeRequested = true;
+    audio.close().catch((error) => console.warn('Could not close receipt audio context', error));
+  };
+  try {
+    audio = new AudioContextClass();
+    const now = audio.currentTime;
+    const output = audio.createGain();
+    output.gain.setValueAtTime(0.055, now);
+    output.connect(audio.destination);
+
+    const motor = audio.createOscillator();
+    const motorFilter = audio.createBiquadFilter();
+    const motorVolume = audio.createGain();
+    motor.type = 'sawtooth';
+    motor.frequency.setValueAtTime(78, now);
+    motorFilter.type = 'lowpass';
+    motorFilter.frequency.setValueAtTime(240, now);
+    motorVolume.gain.setValueAtTime(0.0001, now);
+    motorVolume.gain.exponentialRampToValueAtTime(0.12, now + 0.12);
+    motorVolume.gain.exponentialRampToValueAtTime(0.0001, now + 1.05);
+    motor.connect(motorFilter);
+    motorFilter.connect(motorVolume);
+    motorVolume.connect(output);
+    motor.start(now);
+    motor.stop(now + 1.08);
+
+    for (let tick = 0; tick < 7; tick += 1) {
+      const startAt = now + tick * 0.14;
+      const click = audio.createOscillator();
+      const clickVolume = audio.createGain();
+      click.type = 'square';
+      click.frequency.setValueAtTime(tick % 2 ? 1450 : 1050, startAt);
+      clickVolume.gain.setValueAtTime(0.0001, startAt);
+      clickVolume.gain.exponentialRampToValueAtTime(0.16, startAt + 0.008);
+      clickVolume.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.045);
+      click.connect(clickVolume);
+      clickVolume.connect(output);
+      click.start(startAt);
+      click.stop(startAt + 0.05);
+    }
+
+    audio.resume().catch((error) => {
+      console.warn('Could not start receipt printer sound', error);
+      closeAudio();
+    });
+    window.setTimeout(closeAudio, 1200);
+  } catch (error) {
+    closeAudio();
+    console.warn('Could not play receipt printer sound', error);
+  }
+}
+
 function ReceiptDialog({ receipt, onClose }) {
   const { payment, invoice, copyLabel } = receipt;
   const studentName = invoice.student?.user?.name ?? '—';
@@ -89,7 +153,10 @@ function Student() {
             {i.payments.map((p) => (
               <div key={p.id} className="flex flex-wrap items-center gap-2">
                 <span>{fmtDateOnly(p.paidAt)}: {kes(p.amount)} ({p.method})</span>
-                <button className="btn-ghost !px-2 !py-1 text-xs" onClick={() => setReceipt({ payment: p, invoice: i, copyLabel: 'STUDENT COPY' })}>View receipt</button>
+                <button className="btn-ghost !px-2 !py-1 text-xs" onClick={() => {
+                  playReceiptPrinterSound();
+                  setReceipt({ payment: p, invoice: i, copyLabel: 'STUDENT COPY' });
+                }}>View receipt</button>
               </div>
             ))}
             {!i.payments.length && '—'}
@@ -121,23 +188,28 @@ function Admin() {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (modal === 'void' && form.confirmation !== 'VOID ALL') {
-      setMsg('Type VOID ALL to confirm this action.');
+    if (modal === 'delete' && form.confirmation !== 'DELETE') {
+      setMsg('Type DELETE to confirm this action.');
       return;
     }
     try {
       const due = form.dueDate ? new Date(form.dueDate).toISOString() : undefined;
       if (modal === 'pay') {
         const result = await api.post(`/fees/${form.id}/payments`, { amount: num(form.amount), method: form.method || 'CASH', reference: form.reference, paidAt: form.paidAt });
+        playReceiptPrinterSound();
         setReceipt({ payment: result.payment, invoice: result.payment.invoice, copyLabel: 'OFFICE COPY' });
+      }
+      if (modal === 'delete') {
+        await api.del(`/fees/${form.id}`);
+        toast.success('Unpaid invoice deleted.');
+      }
+      if (modal === 'voidInvoice') {
+        await api.post(`/fees/${form.id}/void`);
+        toast.success('Invoice voided. Payment history was preserved.');
       }
       if (modal === 'invoice') await api.post('/fees', { studentId: form.studentId, title: form.title, amount: num(form.amount), discount: num(form.discount), dueDate: due });
       if (modal === 'discount') await api.patch(`/fees/${form.id}`, { discount: num(form.discount), dueDate: due });
       if (modal === 'plan') await api.post('/fees/plans', { title: form.title, amount: num(form.amount), courseId: form.courseId || undefined });
-      if (modal === 'void') {
-        const r = await api.post('/fees/void-all');
-        toast.success(`${r.voided} invoices voided. Payment history was preserved.`);
-      }
       if (modal === 'assign') {
         const r = await api.post(`/fees/plans/${form.id}/assign`, { cohortId: form.cohortId, discount: num(form.discount), dueDate: due });
         toast.success(`${r.created} invoices created.`);
@@ -151,7 +223,7 @@ function Admin() {
 
   if (!invoices.data) return <Loading error={invoices.error} />;
   const visibleInvoices = invoices.data.filter((i) => tab === 'voided' ? i.status === 'VOID' : i.status !== 'VOID');
-  const titles = { pay: 'Record payment', invoice: 'New invoice', discount: 'Discount & due date', plan: 'New fee plan', assign: 'Assign plan to cohort', void: 'Void all existing invoices' };
+  const titles = { pay: 'Record payment', invoice: 'New invoice', discount: 'Discount & due date', plan: 'New fee plan', assign: 'Assign plan to cohort', delete: 'Delete unpaid invoice', voidInvoice: 'Void invoice' };
   return (
     <>
       <PageHeader title="Fees & payments">
@@ -167,11 +239,7 @@ function Admin() {
       </div>
       {tab !== 'plans' ? (
         <>
-        {tab === 'invoices' ? (
-          <div className="mb-3 flex justify-end">
-            <button className="btn-ghost text-red-700" onClick={() => open('void')}>Void existing invoices</button>
-          </div>
-        ) : (
+        {tab !== 'invoices' && (
           <p className="mb-3 text-sm text-ink-soft">Voided invoices are kept here with their payment history and no longer contribute to balances.</p>
         )}
         <Table rows={visibleInvoices} columns={[
@@ -188,6 +256,12 @@ function Admin() {
               {i.status !== 'PAID' && i.status !== 'VOID' && <button className="text-brand" onClick={() => open('pay', { id: i.id, method: 'CASH', amount: bal(i), paidAt: todayDate })}>Record payment</button>}
               {!!i.payments?.length && <button className="text-brand" onClick={() => setReceiptsFor(i)}>Receipts ({i.payments.length})</button>}
               {i.status !== 'VOID' && <button className="text-brand" onClick={() => open('discount', { id: i.id, discount: i.discount })}>Discount</button>}
+              {i.status !== 'VOID' && i.paid === 0 && !i.payments?.length && ['UNPAID', 'OVERDUE'].includes(i.status) && (
+                <button className="text-red-700" onClick={() => open('delete', { id: i.id, title: i.title })}>Delete</button>
+              )}
+              {i.status !== 'VOID' && !(i.paid === 0 && !i.payments?.length && ['UNPAID', 'OVERDUE'].includes(i.status)) && (
+                <button className="text-amber-700" onClick={() => open('voidInvoice', { id: i.id, title: i.title })}>Void</button>
+              )}
             </div>
           ) },
         ]} />
@@ -232,16 +306,21 @@ function Admin() {
                 <Field label="Reference" value={form.reference ?? ''} onChange={set('reference')} />
               </>
             )}
-            {modal === 'void' && (
+            {modal === 'delete' && (
               <>
                 <p className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
-                  This will mark every invoice currently on the system as void, including paid invoices. It keeps all invoices and payment records, blocks further edits and payments, and removes these invoices from balances and fee reminders. New invoices created after this action are not affected.
+                  This permanently deletes “{form.title}”. Only invoices with no payments can be deleted. Type DELETE to confirm.
                 </p>
-                <Field label="Type VOID ALL to confirm" required value={form.confirmation ?? ''} onChange={set('confirmation')} />
+                <Field label="Type DELETE to confirm" required value={form.confirmation ?? ''} onChange={set('confirmation')} />
               </>
             )}
+            {modal === 'voidInvoice' && (
+              <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                This moves “{form.title}” to voided history, removes it from current balances, and preserves all payments and receipts. No further payments can be recorded.
+              </p>
+            )}
             <Notice error>{msg}</Notice>
-            <button className={modal === 'void' ? 'btn-primary w-full !bg-red-700' : 'btn-primary w-full'}>{modal === 'void' ? 'Void all invoices' : 'Save'}</button>
+            <button className={modal === 'delete' ? 'btn-primary w-full !bg-red-700' : 'btn-primary w-full'}>{modal === 'delete' ? 'Delete invoice' : modal === 'voidInvoice' ? 'Void invoice' : 'Save'}</button>
           </form>
         </Modal>
       )}
@@ -252,6 +331,7 @@ function Admin() {
               <div key={payment.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3">
                 <span>{fmtDateOnly(payment.paidAt)} · {kes(payment.amount)} · {payment.method}</span>
                 <button className="btn-ghost" onClick={() => {
+                  playReceiptPrinterSound();
                   setReceipt({ payment, invoice: receiptsFor, copyLabel: 'OFFICE COPY' });
                   setReceiptsFor(null);
                 }}>View receipt</button>
