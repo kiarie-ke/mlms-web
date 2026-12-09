@@ -14,7 +14,7 @@ const bal = (i) => i.amount - i.discount - i.paid;
 function Student() {
   const { data, error } = useFetch('/fees/mine');
   if (!data) return <Loading error={error} />;
-  const owing = data.reduce((s, i) => s + bal(i), 0);
+  const owing = data.filter((i) => i.status !== 'VOID').reduce((s, i) => s + bal(i), 0);
   return (
     <>
       <PageHeader title="My fees" />
@@ -23,7 +23,7 @@ function Student() {
         { header: 'Invoice', cell: (i) => i.title },
         { header: 'Amount', cell: (i) => kes(i.amount - i.discount) },
         { header: 'Paid', cell: (i) => kes(i.paid) },
-        { header: 'Balance', cell: (i) => kes(bal(i)) },
+        { header: 'Balance', cell: (i) => kes(i.status === 'VOID' ? 0 : bal(i)) },
         { header: 'Due', cell: (i) => fmtDate(i.dueDate) },
         { header: 'Status', cell: (i) => <Badge>{i.status}</Badge> },
         { header: 'Payments', cell: (i) => i.payments.map((p) => `${fmtDate(p.createdAt)}: ${kes(p.amount)} (${p.method})`).join('; ') || '—' },
@@ -48,12 +48,20 @@ function Admin() {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (modal === 'void' && form.confirmation !== 'VOID ALL') {
+      setMsg('Type VOID ALL to confirm this action.');
+      return;
+    }
     try {
       const due = form.dueDate ? new Date(form.dueDate).toISOString() : undefined;
       if (modal === 'pay') await api.post(`/fees/${form.id}/payments`, { amount: num(form.amount), method: form.method || 'CASH', reference: form.reference });
       if (modal === 'invoice') await api.post('/fees', { studentId: form.studentId, title: form.title, amount: num(form.amount), discount: num(form.discount), dueDate: due });
       if (modal === 'discount') await api.patch(`/fees/${form.id}`, { discount: num(form.discount), dueDate: due });
       if (modal === 'plan') await api.post('/fees/plans', { title: form.title, amount: num(form.amount), courseId: form.courseId || undefined });
+      if (modal === 'void') {
+        const r = await api.post('/fees/void-all');
+        toast.success(`${r.voided} invoices voided. Payment history was preserved.`);
+      }
       if (modal === 'assign') {
         const r = await api.post(`/fees/plans/${form.id}/assign`, { cohortId: form.cohortId, discount: num(form.discount), dueDate: due });
         toast.success(`${r.created} invoices created.`);
@@ -66,7 +74,8 @@ function Admin() {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   if (!invoices.data) return <Loading error={invoices.error} />;
-  const titles = { pay: 'Record payment', invoice: 'New invoice', discount: 'Discount & due date', plan: 'New fee plan', assign: 'Assign plan to cohort' };
+  const visibleInvoices = invoices.data.filter((i) => tab === 'voided' ? i.status === 'VOID' : i.status !== 'VOID');
+  const titles = { pay: 'Record payment', invoice: 'New invoice', discount: 'Discount & due date', plan: 'New fee plan', assign: 'Assign plan to cohort', void: 'Void all existing invoices' };
   return (
     <>
       <PageHeader title="Fees & payments">
@@ -78,24 +87,33 @@ function Admin() {
         Admins create and assign each month&apos;s invoices manually.
       </p>
       <div className="mb-4 flex gap-2">
-        {['invoices', 'plans'].map((t) => <button key={t} className={tab === t ? 'btn-primary' : 'btn-ghost'} onClick={() => setTab(t)}>{t === 'invoices' ? 'Invoices' : 'Fee plans'}</button>)}
+        {['invoices', 'voided', 'plans'].map((t) => <button key={t} className={tab === t ? 'btn-primary' : 'btn-ghost'} onClick={() => setTab(t)}>{t === 'invoices' ? 'Active invoices' : t === 'voided' ? 'Voided history' : 'Fee plans'}</button>)}
       </div>
-      {tab === 'invoices' ? (
-        <Table rows={invoices.data} columns={[
+      {tab !== 'plans' ? (
+        <>
+        {tab === 'invoices' ? (
+          <div className="mb-3 flex justify-end">
+            <button className="btn-ghost text-red-700" onClick={() => open('void')}>Void existing invoices</button>
+          </div>
+        ) : (
+          <p className="mb-3 text-sm text-ink-soft">Voided invoices are kept here with their payment history and no longer contribute to balances.</p>
+        )}
+        <Table rows={visibleInvoices} columns={[
           { header: 'Student', cell: (i) => i.student.user.name },
           { header: 'Invoice', cell: (i) => i.title },
           { header: 'Net', cell: (i) => kes(i.amount - i.discount) },
           { header: 'Paid', cell: (i) => kes(i.paid) },
-          { header: 'Balance', cell: (i) => kes(bal(i)) },
+          { header: 'Balance', cell: (i) => kes(i.status === 'VOID' ? 0 : bal(i)) },
           { header: 'Due', cell: (i) => fmtDate(i.dueDate) },
           { header: 'Status', cell: (i) => <Badge>{i.status}</Badge> },
           { header: 'Actions', cell: (i) => (
             <div className="flex gap-3 text-sm">
-              {i.status !== 'PAID' && <button className="text-brand" onClick={() => open('pay', { id: i.id, method: 'CASH', amount: bal(i) })}>Record payment</button>}
-              <button className="text-brand" onClick={() => open('discount', { id: i.id, discount: i.discount })}>Discount</button>
+              {i.status !== 'PAID' && i.status !== 'VOID' && <button className="text-brand" onClick={() => open('pay', { id: i.id, method: 'CASH', amount: bal(i) })}>Record payment</button>}
+              {i.status !== 'VOID' && <button className="text-brand" onClick={() => open('discount', { id: i.id, discount: i.discount })}>Discount</button>}
             </div>
           ) },
         ]} />
+        </>
       ) : (
         <Table rows={plans.data ?? []} columns={[
           { header: 'Plan', cell: (p) => p.title },
@@ -135,8 +153,16 @@ function Admin() {
                 <Field label="Reference" value={form.reference ?? ''} onChange={set('reference')} />
               </>
             )}
+            {modal === 'void' && (
+              <>
+                <p className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+                  This will mark every invoice currently on the system as void, including paid invoices. It keeps all invoices and payment records, blocks further edits and payments, and removes these invoices from balances and fee reminders. New invoices created after this action are not affected.
+                </p>
+                <Field label="Type VOID ALL to confirm" required value={form.confirmation ?? ''} onChange={set('confirmation')} />
+              </>
+            )}
             <Notice error>{msg}</Notice>
-            <button className="btn-primary w-full">Save</button>
+            <button className={modal === 'void' ? 'btn-primary w-full !bg-red-700' : 'btn-primary w-full'}>{modal === 'void' ? 'Void all invoices' : 'Save'}</button>
           </form>
         </Modal>
       )}
