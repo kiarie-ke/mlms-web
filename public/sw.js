@@ -8,6 +8,32 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
+self.addEventListener('push', (e) => {
+  let payload = {};
+  try {
+    payload = e.data?.json() ?? {};
+  } catch {
+    payload = { body: e.data?.text() ?? '' };
+  }
+  e.waitUntil(self.registration.showNotification(payload.title || 'MODARA LMS', {
+    body: payload.body || 'Open the LMS to view the update.',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    data: { url: '/notifications' },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const target = new URL('/notifications', self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
+    const client = clients.find((candidate) => new URL(candidate.url).origin === self.location.origin);
+    if (client) {
+      const focused = await client.navigate(target);
+      return (focused ?? client).focus();
+    }
+    return self.clients.openWindow(target);
+  }));
+});
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
