@@ -29,10 +29,13 @@ const pages = {
   messages: page(() => import('./pages/Messages.jsx')),
   certification: page(() => import('./pages/Certification.jsx')),
   reports: page(() => import('./pages/Reports.jsx')),
+  learningProgress: page(() => import('./pages/LearningProgress.jsx')),
+  paperExams: page(() => import('./pages/PaperExams.jsx')),
   admin: page(() => import('./pages/Administration.jsx')),
   materials: page(() => import('./pages/Materials.jsx')),
   playground: page(() => import('./pages/Playground.jsx')),
   quizzes: page(() => import('./pages/Quizzes.jsx')),
+  questionBank: page(() => import('./pages/QuestionBank.jsx')),
   grades: page(() => import('./pages/Grades.jsx')),
   discussions: page(() => import('./pages/Discussions.jsx')),
   notifications: page(() => import('./pages/Notifications.jsx')),
@@ -78,6 +81,9 @@ export default function App() {
             const Page = pages[k];
             return <Route key={k} path={pathOf(k)} element={<Page />} />;
           })}
+          {(user.role === 'ADMIN' || user.role === 'INSTRUCTOR') && (
+            <Route path="/question-bank" element={<pages.questionBank />} />
+          )}
           <Route path="/lessons/:id" element={<Lesson />} />
           <Route path="/account" element={<Account />} />
           <Route path="*" element={<Navigate to="/" replace />} />
