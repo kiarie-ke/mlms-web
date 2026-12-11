@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useConfirm } from '../providers/ConfirmProvider.jsx';
 import { useAuth } from '../lib/auth.jsx';
 import { api } from '../lib/api.js';
@@ -15,7 +15,7 @@ import {
   TextArea,
   useFetch,
 } from '../components/ui.jsx';
-import { errMsg, fmtDate } from '../lib/format.js';
+import { errMsg, fmtDate, fmtDateTime } from '../lib/format.js';
 
 function Review({ id }) {
   const { data, error } = useFetch(`/quizzes/${id}/attempt`);
@@ -47,19 +47,33 @@ function Review({ id }) {
 }
 
 function Take({ id, onClose }) {
-  const { data, error } = useFetch(`/quizzes/${id}`);
+  const [data, setData] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
   const [msg, setMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [remainingSeconds, setRemainingSeconds] = useState(null);
   const submittingRef = useRef(false);
-  const submit = async () => {
+  const timeoutTriggeredRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    api.post(`/quizzes/${id}/start`, {})
+      .then((session) => { if (active) setData(session); })
+      .catch((error) => { if (active) setLoadError(errMsg(error)); });
+    return () => { active = false; };
+  }, [id]);
+
+  const submit = useCallback(async () => {
+    if (!data) return;
     if (submittingRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
     try {
       setResult(
         await api.post(`/quizzes/${id}/attempt`, {
+          sessionId: data.sessionId,
           answers: data.questions.map((_, i) => answers[i] ?? -1),
         }),
       );
@@ -69,11 +83,30 @@ function Take({ id, onClose }) {
       submittingRef.current = false;
       setSubmitting(false);
     }
-  };
+  }, [answers, data, id]);
+
+  useEffect(() => {
+    if (!data?.expiresAt || result) return undefined;
+    const updateRemaining = () => {
+      const seconds = Math.max(0, Math.ceil((Date.parse(data.expiresAt) - Date.now()) / 1000));
+      setRemainingSeconds(seconds);
+      if (seconds === 0 && !timeoutTriggeredRef.current) {
+        timeoutTriggeredRef.current = true;
+        void submit();
+      }
+    };
+    updateRemaining();
+    const interval = window.setInterval(updateRemaining, 1000);
+    return () => window.clearInterval(interval);
+  }, [data?.expiresAt, result, submit]);
+
+  const timerLabel = remainingSeconds == null
+    ? ''
+    : `${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, '0')}`;
   return (
     <Modal title={data?.title ?? 'Quiz'} onClose={onClose}>
       {!data ? (
-        <Loading error={error} />
+        <Loading error={loadError} />
       ) : result ? (
         <div>
           {data.reviewEnabled ? (
@@ -84,7 +117,8 @@ function Take({ id, onClose }) {
                 {result.score}/{result.total}
               </p>
               <p className="mt-3 text-sm text-ink-soft">
-                This attempt is recorded. Your best score is {result.bestScore}/{result.total}.
+                {result.expired ? 'Time expired; this attempt was submitted with unanswered questions marked incorrect.' : 'This attempt is recorded.'}
+                {' '}Your best score is {result.bestScore}/{result.total}.
                 {' '}{result.attemptsRemaining} attempt{result.attemptsRemaining === 1 ? '' : 's'} remaining.
               </p>
             </>
@@ -96,8 +130,13 @@ function Take({ id, onClose }) {
       ) : (
         <div className="max-h-[65vh] space-y-4 overflow-y-auto">
           <p className="text-sm text-ink-soft">
-            Attempt {data.attemptsUsed + 1} of {data.attemptLimit}. Your highest score is recorded.
+            Attempt {data.attemptNumber} of {data.attemptLimit}. Your highest score is recorded.
           </p>
+          {data.expiresAt && (
+            <p className={`font-semibold ${remainingSeconds === 0 ? 'text-red-600' : 'text-brand'}`}>
+              Time remaining: {timerLabel}
+            </p>
+          )}
           {data.questions.map((q, i) => (
             <fieldset key={i}>
               <legend className="mb-1 font-medium">
@@ -126,7 +165,17 @@ function Take({ id, onClose }) {
   );
 }
 
-const blank = () => ({ text: '', options: ['', '', '', ''], answer: 0 });
+function quizWindowStatus(quiz, now) {
+  if (quiz.opensAt && Date.parse(quiz.opensAt) > now) {
+    return { label: `Opens ${fmtDateTime(quiz.opensAt)}`, canStart: false };
+  }
+  if (quiz.closesAt && Date.parse(quiz.closesAt) <= now) {
+    return { label: 'Closed', canStart: false };
+  }
+  return { label: quiz.timeLimitSeconds ? `${Math.ceil(quiz.timeLimitSeconds / 60)} min limit` : 'Available', canStart: true };
+}
+
+const blank = () => ({ text: '', topic: '', options: ['', '', '', ''], answer: 0 });
 
 function Builder({ cohorts, onClose, onSaved }) {
   const [form, setForm] = useState({
@@ -135,9 +184,17 @@ function Builder({ cohorts, onClose, onSaved }) {
     moduleId: '',
     description: '',
     reviewEnabled: false,
+    opensAt: '',
+    closesAt: '',
+    timeLimitMinutes: '',
+    shuffleQuestions: false,
+    shuffleOptions: false,
   });
   const [modules, setModules] = useState([]);
   const [moduleError, setModuleError] = useState('');
+  const [bankQuestions, setBankQuestions] = useState([]);
+  const [selectedBankIds, setSelectedBankIds] = useState([]);
+  const [bankError, setBankError] = useState('');
   const selectedCourseId = cohorts?.find((cohort) => cohort.id === form.cohortId)?.courseId;
   useEffect(() => {
     let active = true;
@@ -156,6 +213,17 @@ function Builder({ cohorts, onClose, onSaved }) {
       active = false;
     };
   }, [selectedCourseId]);
+  useEffect(() => {
+    let active = true;
+    setBankQuestions([]);
+    setBankError('');
+    if (form.moduleId) {
+      api.get(`/question-bank?moduleId=${encodeURIComponent(form.moduleId)}`)
+        .then((questions) => { if (active) setBankQuestions(questions); })
+        .catch((error) => { if (active) setBankError(errMsg(error)); });
+    }
+    return () => { active = false; };
+  }, [form.moduleId]);
   const [qs, setQs] = useState([blank()]);
   const [msg, setMsg] = useState('');
   const setQ = (i, patch) => setQs(qs.map((q, k) => (k === i ? { ...q, ...patch } : q)));
@@ -164,11 +232,22 @@ function Builder({ cohorts, onClose, onSaved }) {
     try {
       const questions = qs.map((q) => ({
         ...q,
-        options: q.options.map((o) => o.trim()).filter(Boolean),
-      }));
+        options: q.options.map((o) => o.trim()),
+      })).filter((q) => q.text.trim() || q.topic.trim() || q.options.some((option) => option.trim()));
+      const opensAt = form.opensAt ? new Date(form.opensAt).toISOString() : undefined;
+      const closesAt = form.closesAt ? new Date(form.closesAt).toISOString() : undefined;
       await api.post('/quizzes', {
-        ...form,
+        cohortId: form.cohortId,
         moduleId: form.moduleId || undefined,
+        title: form.title,
+        description: form.description,
+        reviewEnabled: form.reviewEnabled,
+        opensAt,
+        closesAt,
+        timeLimitSeconds: form.timeLimitMinutes ? Number(form.timeLimitMinutes) * 60 : undefined,
+        questionBankIds: selectedBankIds,
+        shuffleQuestions: form.shuffleQuestions,
+        shuffleOptions: form.shuffleOptions,
         published: true,
         questions,
       });
@@ -184,7 +263,10 @@ function Builder({ cohorts, onClose, onSaved }) {
           label="Cohort"
           required
           value={form.cohortId}
-          onChange={(e) => setForm({ ...form, cohortId: e.target.value, moduleId: '' })}
+          onChange={(e) => {
+            setForm({ ...form, cohortId: e.target.value, moduleId: '' });
+            setSelectedBankIds([]);
+          }}
         >
           <option value="">Select…</option>
           {cohorts?.map((c) => (
@@ -197,7 +279,10 @@ function Builder({ cohorts, onClose, onSaved }) {
           label="Module (optional)"
           value={form.moduleId}
           disabled={!form.cohortId || !modules.length}
-          onChange={(e) => setForm({ ...form, moduleId: e.target.value })}
+          onChange={(e) => {
+            setForm({ ...form, moduleId: e.target.value });
+            setSelectedBankIds([]);
+          }}
         >
           <option value="">Cohort-wide quiz</option>
           {modules.map((module) => (
@@ -207,6 +292,30 @@ function Builder({ cohorts, onClose, onSaved }) {
           ))}
         </Select>
         <Notice error>{moduleError}</Notice>
+        {form.moduleId && (
+          <section className="mb-4 rounded-sm border border-line p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="font-medium">Saved module questions</p>
+              <Link className="text-sm text-brand hover:underline" to="/question-bank">Manage bank</Link>
+            </div>
+            <Notice error>{bankError}</Notice>
+            {bankQuestions.length ? (
+              <div className="max-h-40 space-y-2 overflow-y-auto">
+                {bankQuestions.map((question) => (
+                  <label key={question.id} className="flex items-start gap-2 text-sm">
+                    <input type="checkbox" checked={selectedBankIds.includes(question.id)}
+                      onChange={(event) => setSelectedBankIds((current) => event.target.checked
+                        ? [...current, question.id]
+                        : current.filter((id) => id !== question.id))} />
+                    <span><strong>{question.topic}:</strong> {question.text}</span>
+                  </label>
+                ))}
+              </div>
+            ) : !bankError ? (
+              <p className="text-sm text-ink-soft">No saved questions for this module yet.</p>
+            ) : null}
+          </section>
+        )}
         <Field
           label="Title"
           required
@@ -219,6 +328,15 @@ function Builder({ cohorts, onClose, onSaved }) {
           value={form.description}
           onChange={(e) => setForm({ ...form, description: e.target.value })}
         />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Opens at (optional)" type="datetime-local" value={form.opensAt}
+            onChange={(e) => setForm({ ...form, opensAt: e.target.value })} />
+          <Field label="Closes at (optional)" type="datetime-local" value={form.closesAt}
+            onChange={(e) => setForm({ ...form, closesAt: e.target.value })} />
+        </div>
+        <Field label="Time limit in minutes (optional)" type="number" min="1" max="180" step="1"
+          value={form.timeLimitMinutes}
+          onChange={(e) => setForm({ ...form, timeLimitMinutes: e.target.value })} />
         <label className="mb-3 flex items-center gap-2 text-sm">
           <input
             type="checkbox"
@@ -227,11 +345,23 @@ function Builder({ cohorts, onClose, onSaved }) {
           />
           Allow students to review correct answers after submission
         </label>
+        <label className="mb-3 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={form.shuffleQuestions}
+            onChange={(e) => setForm({ ...form, shuffleQuestions: e.target.checked })} />
+          Shuffle question order for each attempt
+        </label>
+        <label className="mb-3 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={form.shuffleOptions}
+            onChange={(e) => setForm({ ...form, shuffleOptions: e.target.checked })} />
+          Shuffle answer options for each attempt
+        </label>
         {qs.map((q, i) => (
           <div key={i} className="mb-3 rounded-sm border border-line p-3">
+            <Field label="Topic (optional)" value={q.topic}
+              onChange={(e) => setQ(i, { topic: e.target.value })} />
             <Field
               label={`Question ${i + 1}`}
-              required
+              required={Boolean(q.text.trim() || q.topic.trim() || q.options.some((option) => option.trim()))}
               value={q.text}
               onChange={(e) => setQ(i, { text: e.target.value })}
             />
@@ -247,6 +377,7 @@ function Builder({ cohorts, onClose, onSaved }) {
                 <input
                   className="input"
                   placeholder={`Option ${j + 1}`}
+                  required={Boolean(q.text.trim() || q.topic.trim() || q.options.some((option) => option.trim()))}
                   value={o}
                   onChange={(e) =>
                     setQ(i, { options: q.options.map((x, k) => (k === j ? e.target.value : x)) })
@@ -288,6 +419,11 @@ export default function Quizzes() {
   const [building, setBuilding] = useState(false);
   const [attempts, setAttempts] = useState(null);
   const [reviewing, setReviewing] = useState(null);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(interval);
+  }, []);
   const rows = moduleId ? data?.filter((quiz) => quiz.moduleId === moduleId) : data;
   const moduleTitle = data?.find((quiz) => quiz.moduleId === moduleId)?.module?.title;
 
@@ -309,9 +445,10 @@ export default function Quizzes() {
     <>
       <PageHeader title={moduleTitle ? `${moduleTitle} quizzes` : staff ? 'Quizzes & exams' : 'Quizzes'}>
         {staff && (
-          <button className="btn-primary" onClick={() => setBuilding(true)}>
-            New quiz
-          </button>
+          <>
+            <Link className="btn-ghost" to="/question-bank">Question bank</Link>
+            <button className="btn-primary" onClick={() => setBuilding(true)}>New quiz</button>
+          </>
         )}
       </PageHeader>
       <Table
@@ -324,6 +461,7 @@ export default function Quizzes() {
               <>
                 <p className="font-medium">{q.title}</p>
                 <p className="text-xs text-ink-soft">{q.description}</p>
+                {!staff && <p className="mt-1 text-xs text-ink-soft">{quizWindowStatus(q, now).label}</p>}
               </>
             ),
           },
@@ -360,9 +498,9 @@ export default function Quizzes() {
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-3 text-sm">
-                  {q.attemptsUsed < q.attemptLimit && (
+                  {(q.activeSession || (q.attemptsUsed < q.attemptLimit && quizWindowStatus(q, now).canStart)) && (
                     <button className="text-brand" onClick={() => setTaking(q.id)}>
-                      {q.attemptsUsed ? 'Retake quiz' : 'Take quiz'}
+                      {q.activeSession ? 'Continue quiz' : q.attemptsUsed ? 'Retake quiz' : 'Take quiz'}
                     </button>
                   )}
                   {q.attempt && q.reviewEnabled && (
