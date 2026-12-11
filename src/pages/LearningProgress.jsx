@@ -37,6 +37,8 @@ export default function LearningProgress() {
 
       {!cohortId ? (
         <p className="text-sm text-ink-soft">Select a cohort to see lesson completion, quiz results, and topics needing attention.</p>
+      ) : data.cohort?.id !== cohortId ? (
+        <Loading error={error} />
       ) : (
         <>
           <p className="mb-4 text-sm text-ink-soft">
