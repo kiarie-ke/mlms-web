@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useConfirm } from '../providers/ConfirmProvider.jsx';
 import { useAuth } from '../lib/auth.jsx';
 import { api } from '../lib/api.js';
@@ -24,36 +24,107 @@ function assignmentStatus(assignment, staff) {
 
 function Grading({ assignment, onClose }) {
   const { data, error, reload } = useFetch(`/assignments/${assignment.id}/submissions`);
-  const [grade, setGrade] = useState({});
+  const [grades, setGrades] = useState({});
   const [msg, setMsg] = useState('');
-  const save = async (sub) => {
-    const g = grade[sub.id] ?? {};
-    try {
-      await api.patch(`/submissions/${sub.id}/grade`, { score: Number(g.score ?? sub.score), feedback: g.feedback ?? sub.feedback ?? '' });
-      setMsg('');
-      reload();
-    } catch (err) { setMsg(errMsg(err)); }
+  const [msgError, setMsgError] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (data) {
+      setGrades(Object.fromEntries(data.submissions.map((submission) => [
+        submission.id,
+        {
+          score: submission.score == null ? '' : String(submission.score),
+          feedback: submission.feedback ?? '',
+        },
+      ])));
+    }
+  }, [data]);
+
+  const updateGrade = (id, field, value) => {
+    setGrades((current) => ({ ...current, [id]: { ...current[id], [field]: value } }));
   };
-  const upd = (id, k, v) => setGrade((g) => ({ ...g, [id]: { ...g[id], [k]: v } }));
+  const scoredSubmissions = data?.submissions.filter((submission) =>
+    (grades[submission.id]?.score ?? '') !== '',
+  ) ?? [];
+  const save = async () => {
+    if (!data || saving) return;
+    if (!scoredSubmissions.length) {
+      setMsgError(true);
+      setMsg('Enter a score for at least one submission. Blank scores will be skipped.');
+      return;
+    }
+    const invalidScore = scoredSubmissions.find((submission) => {
+      const score = grades[submission.id]?.score ?? '';
+      return !/^\d+$/.test(score) || Number(score) > data.assignment.maxScore;
+    });
+    if (invalidScore) {
+      setMsgError(true);
+      setMsg(`Enter a whole-number score from 0 to ${data.assignment.maxScore} for each scored submission.`);
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.patch(`/assignments/${assignment.id}/grades`, {
+        rows: scoredSubmissions.map((submission) => ({
+          submissionId: submission.id,
+          score: Number(grades[submission.id].score),
+          feedback: grades[submission.id].feedback,
+        })),
+      });
+      setMsgError(false);
+      setMsg(`${scoredSubmissions.length} submission${scoredSubmissions.length === 1 ? '' : 's'} saved and marked graded.`);
+      reload();
+    } catch (err) {
+      setMsgError(true);
+      setMsg(errMsg(err));
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
-    <Modal title={`Submissions: ${assignment.title}`} onClose={onClose}>
+    <Modal title={`Grade submissions: ${assignment.title}`} onClose={onClose} wide>
       {!data ? <Loading error={error} /> : (
-        <div className="max-h-[60vh] space-y-3 overflow-y-auto">
-          <Notice error>{msg}</Notice>
-          {data.submissions.map((s) => (
-            <div key={s.id} className="rounded-sm border border-line p-3 text-sm">
-              <p className="font-medium">{s.student?.user?.name ?? 'Student'}</p>
-              {s.text && <p className="mt-1 whitespace-pre-wrap">{s.text}</p>}
-              {s.link && <a className="text-brand" href={s.link} target="_blank" rel="noreferrer noopener">{s.link}</a>}
-              {s.fileName && <a className="mt-1 block text-brand" href={`/api/submissions/${s.id}/file`}>{s.fileName}</a>}
-              <div className="mt-2 flex gap-2">
-                <input className="input w-24" type="number" min="0" max={data.assignment.maxScore} placeholder={`/${data.assignment.maxScore}`} defaultValue={s.score ?? ''} onChange={(e) => upd(s.id, 'score', e.target.value)} />
-                <input className="input" placeholder="Feedback" defaultValue={s.feedback ?? ''} onChange={(e) => upd(s.id, 'feedback', e.target.value)} />
-                <button className="btn-primary" onClick={() => save(s)}>Save</button>
+        <div>
+          <p className="mb-3 text-sm text-ink-soft">
+            {data.submissions.length} submission{data.submissions.length === 1 ? '' : 's'} · {data.submissions.filter((submission) => submission.score == null).length} awaiting grading · Maximum score {data.assignment.maxScore}
+          </p>
+          <Notice error={msgError}>{msg}</Notice>
+          <div className="max-h-[60vh] space-y-3 overflow-y-auto">
+            {data.submissions.map((submission) => (
+              <div key={submission.id} className="rounded-sm border border-line p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-medium">{submission.student?.user?.name ?? 'Student'}</p>
+                  <Badge>{submission.score == null ? 'Awaiting grade' : `Graded ${submission.score}/${data.assignment.maxScore}`}</Badge>
+                </div>
+                {submission.text && <p className="mt-2 whitespace-pre-wrap">{submission.text}</p>}
+                {submission.link && <a className="mt-1 block text-brand" href={submission.link} target="_blank" rel="noreferrer noopener">{submission.link}</a>}
+                {submission.fileName && <a className="mt-1 block text-brand" href={`/api/submissions/${submission.id}/file`}>{submission.fileName}</a>}
+                <div className="mt-3 grid gap-2 sm:grid-cols-[8rem_minmax(0,1fr)]">
+                  <label className="text-xs font-medium text-ink-soft">
+                    Score / {data.assignment.maxScore}
+                    <input className="input mt-1" aria-label={`Score for ${submission.student?.user?.name ?? 'student'}`}
+                      type="number" min="0" max={data.assignment.maxScore} step="1"
+                      value={grades[submission.id]?.score ?? ''}
+                      onChange={(event) => updateGrade(submission.id, 'score', event.target.value)} />
+                  </label>
+                  <label className="text-xs font-medium text-ink-soft">
+                    Feedback
+                    <input className="input mt-1" aria-label={`Feedback for ${submission.student?.user?.name ?? 'student'}`}
+                      maxLength="2000"
+                      value={grades[submission.id]?.feedback ?? ''}
+                      onChange={(event) => updateGrade(submission.id, 'feedback', event.target.value)} />
+                  </label>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
           {!data.submissions.length && <p className="text-sm text-ink-soft">No submissions yet.</p>}
+          </div>
+          {!!data.submissions.length && (
+            <button className="btn-primary mt-4 w-full" disabled={saving || !scoredSubmissions.length} onClick={save}>
+              {saving ? 'Saving grades…' : `Save grades (${scoredSubmissions.length})`}
+            </button>
+          )}
         </div>
       )}
     </Modal>
