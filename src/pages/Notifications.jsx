@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
+import { useAuth } from '../lib/auth.jsx';
 import { Loading, PageHeader, useFetch } from '../components/ui.jsx';
 import { fmtDateTime } from '../lib/format.js';
 
@@ -11,7 +12,15 @@ function decodeApplicationServerKey(encodedKey) {
 }
 
 export default function Notifications() {
+  const { user } = useAuth();
   const { data, error, reload } = useFetch('/notifications');
+  const [emailState, setEmailState] = useState({
+    loading: true,
+    available: false,
+    enabled: false,
+    busy: false,
+    error: '',
+  });
   const [pushState, setPushState] = useState({
     loading: true,
     configured: false,
@@ -23,6 +32,31 @@ export default function Notifications() {
     loadError: false,
   });
   const [pushBusy, setPushBusy] = useState(false);
+
+  useEffect(() => {
+    if (user?.role !== 'GUARDIAN') {
+      setEmailState((state) => ({ ...state, loading: false }));
+      return undefined;
+    }
+    let active = true;
+    api.get('/guardians/mine/email-alerts')
+      .then((preference) => {
+        if (active) {
+          setEmailState((state) => ({
+            ...state,
+            loading: false,
+            available: preference.available,
+            enabled: preference.enabled,
+          }));
+        }
+      })
+      .catch((emailError) => {
+        if (active) {
+          setEmailState((state) => ({ ...state, loading: false, error: emailError.message }));
+        }
+      });
+    return () => { active = false; };
+  }, [user?.role]);
 
   useEffect(() => {
     let active = true;
@@ -131,11 +165,55 @@ export default function Notifications() {
       setPushBusy(false);
     }
   };
+  const updateEmailAlerts = async () => {
+    setEmailState((state) => ({ ...state, busy: true, error: '' }));
+    try {
+      const preference = await api.put('/guardians/mine/email-alerts', {
+        enabled: !emailState.enabled,
+      });
+      setEmailState((state) => ({
+        ...state,
+        loading: false,
+        available: preference.available,
+        enabled: preference.enabled,
+      }));
+    } catch (emailError) {
+      setEmailState((state) => ({ ...state, error: emailError.message }));
+    } finally {
+      setEmailState((state) => ({ ...state, busy: false }));
+    }
+  };
 
   if (!data) return <Loading error={error} />;
   return (
     <>
       <PageHeader title="Notifications">{data.some((n) => !n.read) && <button className="btn-ghost" onClick={all}>Mark all read</button>}</PageHeader>
+      {user?.role === 'GUARDIAN' && (
+        <section className="card mb-6 flex flex-wrap items-center justify-between gap-4" aria-labelledby="email-alerts-heading">
+          <div>
+            <h2 id="email-alerts-heading" className="font-semibold">Email alerts for linked students</h2>
+            <p className="mt-1 text-sm text-ink-soft">
+              {emailState.loading
+                ? 'Checking email alert settings…'
+                : !emailState.available
+                  ? 'Email alerts are not configured on the LMS server. In-app notifications still work.'
+                  : emailState.enabled
+                        ? "You'll receive emails when new classes or assignments are added, plus a reminder about one hour beforehand."
+                        : 'Turn this on to receive emails when new classes or assignments are added and about one hour before they start or are due.'}
+            </p>
+            {emailState.error && <p role="alert" className="mt-2 text-sm text-red-600">{emailState.error}</p>}
+          </div>
+          {!emailState.loading && (emailState.available || emailState.enabled) && (
+            <button
+              className={emailState.enabled ? 'btn-ghost' : 'btn-primary'}
+              onClick={updateEmailAlerts}
+              disabled={emailState.busy}
+            >
+              {emailState.busy ? 'Updating…' : emailState.enabled ? 'Turn off email alerts' : 'Enable email alerts'}
+            </button>
+          )}
+        </section>
+      )}
       <section className="card mb-6 flex flex-wrap items-center justify-between gap-4" aria-labelledby="push-settings-heading">
         <div>
           <h2 id="push-settings-heading" className="font-semibold">Browser push notifications</h2>
