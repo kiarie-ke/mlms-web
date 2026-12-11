@@ -19,6 +19,15 @@ const starterModules = [
   'SQLite',
 ];
 
+async function addLessonMaterial(lessonId, { title, url, file }) {
+  const formData = new FormData();
+  formData.append('lessonId', lessonId);
+  formData.append('title', title.trim());
+  if (url) formData.append('url', url);
+  if (file) formData.append('file', file);
+  return api.post('/materials', formData);
+}
+
 // Files and links attached to a single lesson.
 function Attachments({ lessonId }) {
   const { data, reload } = useFetch(`/lessons/${lessonId}`);
@@ -28,32 +37,23 @@ function Attachments({ lessonId }) {
   const [msg, setMsg] = useState('');
   const add = async (e) => {
     e.preventDefault();
-    const fd = new FormData();
-    fd.append('lessonId', lessonId);
-    fd.append('title', title);
-    if (url) fd.append('url', url);
-    if (file) fd.append('file', file);
     try {
-      const res = await fetch('/api/materials', { method: 'POST', body: fd, credentials: 'include' });
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        throw new Error(Array.isArray(d.message) ? d.message.join(', ') : d.message || res.statusText);
-      }
+      await addLessonMaterial(lessonId, { title, url, file });
       setTitle(''); setUrl(''); setFile(null); setMsg(''); e.target.reset(); reload();
     } catch (err) { setMsg(errMsg(err)); }
   };
   const del = async (id) => { await api.del(`/materials/${id}`); reload(); };
   return (
     <div className="mt-2 rounded-sm border border-line p-3">
-      <p className="mb-2 font-medium">Attachments (files, videos, links)</p>
+      <p className="mb-2 font-medium">Lesson resources (files, videos, links)</p>
       <ul className="mb-3 space-y-1 text-sm">
         {data?.materials.map((m) => <li key={m.id} className="flex justify-between"><span>{m.title} <span className="text-ink-soft">({m.url ? 'link' : m.fileName})</span></span><button type="button" className="text-red-600" onClick={() => del(m.id)}>Remove</button></li>)}
         {data && !data.materials.length && <li className="text-ink-soft">None yet.</li>}
       </ul>
       <form onSubmit={add} className="grid gap-2 sm:grid-cols-2">
-        <input className="input" placeholder="Title" required value={title} onChange={(e) => setTitle(e.target.value)} />
-        <input className="input" type="url" placeholder="Video or page link (YouTube plays inline)" value={url} onChange={(e) => setUrl(e.target.value)} />
-        <input className="input" type="file" onChange={(e) => setFile(e.target.files[0] ?? null)} />
+        <input aria-label="Resource title" className="input" placeholder="Resource title" required value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input aria-label="Video or page link" className="input" type="url" placeholder="Video or page link (YouTube plays inline)" value={url} onChange={(e) => { setUrl(e.target.value); if (e.target.value) setFile(null); }} />
+        <input aria-label="Resource file" className="input" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.zip,.png,.jpg,.jpeg,.gif,.html,.css,.js,.json" onChange={(e) => { const selectedFile = e.target.files[0] ?? null; setFile(selectedFile); if (selectedFile) setUrl(''); }} />
         <button className="btn-ghost" disabled={!url && !file}>Add attachment</button>
       </form>
       <Notice error>{msg}</Notice>
@@ -67,10 +67,17 @@ function CourseTree({ id }) {
   const { data, reload } = useFetch(`/courses/${id}`);
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
+  const [resource, setResource] = useState({ title: '', url: '', file: null });
+  const [attachmentRevision, setAttachmentRevision] = useState(0);
   const [msg, setMsg] = useState('');
   const [addingStarterModules, setAddingStarterModules] = useState(false);
 
-  const openModal = (m) => { setForm(m.initial ?? {}); setMsg(''); setModal(m); };
+  const openModal = (m) => {
+    setForm(m.initial ?? {});
+    setResource({ title: '', url: '', file: null });
+    setMsg('');
+    setModal(m);
+  };
   const save = async (e) => {
     e.preventDefault();
     try {
@@ -78,7 +85,17 @@ function CourseTree({ id }) {
       if (modal.kind === 'lesson') {
         const l = await api.post(`/modules/${modal.moduleId}/lessons`, form);
         setModal({ kind: 'edit', lessonId: l.id, created: true });
+        setForm({ title: form.title, summary: form.summary, content: form.content });
         reload();
+        if (resource.file || resource.url) {
+          try {
+            await addLessonMaterial(l.id, resource);
+            setResource({ title: '', url: '', file: null });
+            setAttachmentRevision((revision) => revision + 1);
+          } catch (uploadError) {
+              setMsg(`Lesson saved, but its resource could not be uploaded. Use Lesson resources above to retry. ${errMsg(uploadError)}`);
+          }
+        }
         return;
       }
       if (modal.kind === 'edit') await api.patch(`/lessons/${modal.lessonId}`, form);
@@ -116,7 +133,7 @@ function CourseTree({ id }) {
   return (
     <div className="mt-4 space-y-3">
       <p className="text-sm text-ink-soft">
-        Add lessons for module notes, then use lesson notes or attachments to upload files and links.
+        Add lesson notes and attach files or links. Learners can open resources from each lesson and mark the lesson complete to update their progress.
       </p>
       {data.modules.map((m) => (
         <div key={m.id} className="rounded-sm border border-line p-3">
@@ -152,20 +169,32 @@ function CourseTree({ id }) {
       <Notice error>{msg}</Notice>
       {modal && (
         <Modal wide={modal.kind !== 'module'} title={modal.kind === 'module' ? 'New module' : modal.kind === 'lesson' ? 'New lesson' : 'Edit lesson'} onClose={() => setModal(null)}>
+          {modal.lessonId && <Attachments key={`${modal.lessonId}-${attachmentRevision}`} lessonId={modal.lessonId} />}
           <form onSubmit={save}>
-            <Field label="Title" value={form.title ?? ''} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
+            <Field aria-label={modal.kind === 'module' ? 'Module title' : 'Lesson title'} label="Title" value={form.title ?? ''} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
             {modal.kind !== 'module' && (
               <>
                 <Field label="Summary" value={form.summary ?? ''} onChange={(e) => setForm({ ...form, summary: e.target.value })} />
-                <label className="label">Lesson notes</label>
+                <label className="label">Lesson notes (write or paste text)</label>
                 <RichEditor value={form.content ?? ''} onChange={(content) => setForm({ ...form, content })} />
+                {modal.kind === 'lesson' && (
+                  <section className="mb-4 rounded-sm border border-line p-3">
+                    <h3 className="font-medium">Attach a file or link (optional)</h3>
+                    <p className="my-2 text-sm text-ink-soft">
+                      Add a PDF, Word document, presentation, or video link for learners. It will be attached after you save the lesson.
+                    </p>
+                    <Field aria-label="Resource title" label="Resource title" value={resource.title} onChange={(e) => setResource({ ...resource, title: e.target.value })} required={Boolean(resource.file || resource.url)} />
+                    <label className="label" htmlFor="new-lesson-resource-file">File (up to 10 MB)</label>
+                    <input id="new-lesson-resource-file" className="input mb-3" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.zip,.png,.jpg,.jpeg,.gif,.html,.css,.js,.json" disabled={Boolean(resource.url)} onChange={(e) => setResource({ ...resource, file: e.target.files[0] ?? null })} />
+                    <Field aria-label="Video or page link" label="Or video/page link" type="url" value={resource.url} disabled={Boolean(resource.file)} onChange={(e) => setResource({ ...resource, url: e.target.value })} />
+                  </section>
+                )}
               </>
             )}
             <Notice error>{msg}</Notice>
-            {modal.created && <Notice>Lesson created. You can now add attachments below, then save any further changes.</Notice>}
+            {modal.created && <Notice>Lesson saved. Add or manage resources in the section above.</Notice>}
             <button className="btn-primary w-full">Save</button>
           </form>
-          {modal.lessonId && <Attachments lessonId={modal.lessonId} />}
         </Modal>
       )}
     </div>
