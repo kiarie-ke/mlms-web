@@ -446,7 +446,7 @@ export default function Quizzes() {
       <PageHeader title={moduleTitle ? `${moduleTitle} quizzes` : staff ? 'Quizzes & exams' : 'Quizzes'}>
         {staff && (
           <>
-            <Link className="btn-ghost" to="/question-bank">Question bank</Link>
+            <Link className="btn-ghost" to="/question-bank">Import questions</Link>
             <button className="btn-primary" onClick={() => setBuilding(true)}>New quiz</button>
           </>
         )}
