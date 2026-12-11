@@ -234,9 +234,12 @@ const statIcons = {
   attendance: CalendarCheck,
   'assignments to do': ClipboardList,
   'fee balance (kes)': Wallet,
+  'attendance overall': CalendarCheck,
+  'outstanding fee balance': Wallet,
+  program: GraduationCap,
 };
 
-export const Stat = ({ label, value }) => {
+export const Stat = ({ label, value, description }) => {
   const Icon = statIcons[label.toLowerCase()] ?? BookOpen;
   return (
     <article className="group relative overflow-hidden rounded-2xl border border-line bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-6">
@@ -247,7 +250,8 @@ export const Stat = ({ label, value }) => {
         </span>
       </div>
       <p className="mt-5 break-words font-display text-2xl font-bold leading-tight text-ink sm:text-3xl">{value}</p>
-      <div className="mt-5 h-1 w-12 rounded-full bg-gradient-to-r from-brand to-cyan" />
+      {description && <p className="mt-2 text-xs leading-relaxed text-ink-soft">{description}</p>}
+      <div className={`${description ? 'mt-4' : 'mt-5'} h-1 w-12 rounded-full bg-gradient-to-r from-brand to-cyan`} />
     </article>
   );
 };

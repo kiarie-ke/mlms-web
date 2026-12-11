@@ -4,6 +4,26 @@ import { api } from '../lib/api.js';
 import { errMsg, fmtDate, fmtDateTime } from '../lib/format.js';
 
 const kes = (value) => `KES ${Number(value ?? 0).toLocaleString()}`;
+const friendlyCase = (value = '') =>
+  value.toLocaleLowerCase().replace(/(^|[\s'’-])\p{L}/gu, (letter) => letter.toLocaleUpperCase());
+
+const alertDescription = (alert) => {
+  if (alert.type === 'ABSENCE' && alert.date) {
+    return `${alert.body} · ${fmtDate(alert.date)}`;
+  }
+  if (alert.type === 'FEE_OVERDUE' && alert.amount !== undefined) {
+    return `${alert.body} · ${kes(alert.amount)} overdue${alert.dueDate ? ` · Due ${fmtDate(alert.dueDate)}` : ''}`;
+  }
+  if (alert.type === 'FEE_DUE' && alert.amount !== undefined) {
+    return `${alert.body} · ${kes(alert.amount)} due by ${fmtDate(alert.dueDate)}`;
+  }
+  return alert.body;
+};
+
+const alertHref = (alert) => {
+  if (alert.type === 'ABSENCE') return alert.attendanceId ? `#attendance-${alert.attendanceId}` : '#family-attendance-heading';
+  return alert.invoiceId ? `#invoice-${alert.invoiceId}` : '#family-fees-heading';
+};
 
 export default function GuardianDashboard() {
   const [selectedId, setSelectedId] = useState('');
@@ -53,15 +73,15 @@ export default function GuardianDashboard() {
       <PageHeader title="Family Dashboard">
         {children.data.length > 1 && (
           <label className="flex items-center gap-2 text-sm font-medium text-ink">
-            <span className="sr-only">Choose a student</span>
+            <span>Viewing child</span>
             <select
-              aria-label="Choose a student"
+              aria-label="Choose a child"
               className="input min-w-48"
               value={selectedId}
               onChange={(event) => setSelectedId(event.target.value)}
             >
               {children.data.map((child) => (
-                <option key={child.id} value={child.id}>{child.name} · {child.admissionNo}</option>
+                <option key={child.id} value={child.id}>{friendlyCase(child.name)}</option>
               ))}
             </select>
           </label>
@@ -71,13 +91,16 @@ export default function GuardianDashboard() {
       <section className="relative mb-7 overflow-hidden rounded-3xl bg-gradient-to-br from-navy via-[#0C2038] to-[#173D6B] px-6 py-7 text-white shadow-lg sm:px-8 sm:py-9">
         <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full border-[38px] border-white/[0.045]" />
         <div className="relative">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan">Student overview</p>
-          <h2 className="mt-2 font-display text-3xl font-bold">{student.name}</h2>
-          <p className="mt-2 text-sm text-slate-300">
-            {student.admissionNo} · {student.cohortName ?? 'No cohort assigned'}
-            {student.courseName ? ` · ${student.courseName}` : ''}
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan">Your child</p>
+          <h2 className="mt-2 font-display text-3xl font-bold">{friendlyCase(student.name)}</h2>
+          <p className="mt-2 text-sm text-slate-200">
+            Program: {student.courseName ? friendlyCase(student.courseName) : 'Not assigned yet'}
           </p>
-          <div className="mt-4"><Badge>{student.status}</Badge></div>
+          <p className="mt-1 text-xs text-slate-300">
+            Student ID: {student.admissionNo}
+            {student.cohortName ? ` · Class group: ${student.cohortName}` : ''}
+          </p>
+          <div className="mt-4"><Badge>{friendlyCase(student.status)}</Badge></div>
         </div>
       </section>
 
@@ -89,9 +112,17 @@ export default function GuardianDashboard() {
           </div>
           <ul className="divide-y divide-line">
             {alerts.map((alert, index) => (
-              <li key={`${alert.type}-${index}`} className="py-3 first:pt-0 last:pb-0">
-                <p className="text-sm font-semibold text-ink">{alert.title}</p>
-                <p className="mt-1 text-sm text-ink-soft">{alert.body}</p>
+              <li key={`${alert.type}-${index}`} className="first:pt-0 last:pb-0">
+                <a
+                  href={alertHref(alert)}
+                  className="group -mx-2 flex items-start justify-between gap-4 rounded-lg px-2 py-3 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+                >
+                  <span>
+                    <span className="block text-sm font-semibold text-ink">{alert.title}</span>
+                    <span className="mt-1 block text-sm text-ink-soft">{alertDescription(alert)}</span>
+                  </span>
+                  <span className="shrink-0 text-xs font-semibold text-brand group-hover:underline">View details</span>
+                </a>
               </li>
             ))}
           </ul>
@@ -100,21 +131,24 @@ export default function GuardianDashboard() {
 
       <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Stat
-          label="Attendance"
+          label="Attendance overall"
           value={attendance.percent === null ? 'No records' : `${attendance.percent}%`}
+          description={`${attendance.attended} of ${attendance.total} recorded classes attended`}
         />
         <Stat
-          label="Outstanding fees"
+          label="Outstanding fee balance"
           value={kes(fees.balance)}
+          description="Across all unpaid and partially paid invoices"
         />
         <Stat
-          label="Cohort"
-          value={student.cohortName ?? 'Not enrolled'}
+          label="Program"
+          value={student.courseName ? friendlyCase(student.courseName) : 'Not enrolled'}
+          description={student.cohortName ? `Class group: ${student.cohortName}` : 'No class group assigned'}
         />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <section className="card" aria-labelledby="family-attendance-heading">
+        <section id="family-attendance" className="card scroll-mt-24" aria-labelledby="family-attendance-heading">
           <div className="mb-4">
             <h2 id="family-attendance-heading" className="font-display text-lg font-bold text-ink">Recent attendance</h2>
             <p className="mt-1 text-xs text-ink-soft">Most recently recorded classes.</p>
@@ -122,7 +156,7 @@ export default function GuardianDashboard() {
           {attendance.recent.length ? (
             <div className="divide-y divide-line">
               {attendance.recent.map((record) => (
-                <div key={record.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0">
+                <div id={`attendance-${record.id}`} key={record.id} className="scroll-mt-24 flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0">
                   <div>
                     <p className="text-sm font-semibold text-ink">{record.session.title}</p>
                     <p className="mt-1 text-xs text-ink-soft">{fmtDate(record.session.date)}</p>
@@ -134,7 +168,7 @@ export default function GuardianDashboard() {
           ) : <p className="rounded-xl bg-slate-50 p-4 text-sm text-ink-soft">Attendance records will appear here.</p>}
         </section>
 
-        <section className="card" aria-labelledby="family-fees-heading">
+        <section id="family-fees" className="card scroll-mt-24" aria-labelledby="family-fees-heading">
           <div className="mb-4">
             <h2 id="family-fees-heading" className="font-display text-lg font-bold text-ink">Invoices & payments</h2>
             <p className="mt-1 text-xs text-ink-soft">Recent fee records from the school office.</p>
@@ -142,7 +176,7 @@ export default function GuardianDashboard() {
           {fees.invoices.length ? (
             <div className="divide-y divide-line">
               {fees.invoices.map((invoice) => (
-                <div key={invoice.id} className="py-3 first:pt-0">
+                <div id={`invoice-${invoice.id}`} key={invoice.id} className="scroll-mt-24 py-3 first:pt-0">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold text-ink">{invoice.title}</p>
