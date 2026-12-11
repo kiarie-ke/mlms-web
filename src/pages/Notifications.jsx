@@ -1,8 +1,32 @@
 import { useEffect, useState } from 'react';
+import { Award, Bell, BookOpen, CalendarDays, ClipboardList, FileQuestion, Megaphone } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { Loading, PageHeader, useFetch } from '../components/ui.jsx';
 import { fmtDateTime } from '../lib/format.js';
+
+function notificationAppearance(title = '') {
+  const normalizedTitle = title.toLowerCase();
+  if (normalizedTitle.includes('quiz')) {
+    return { Icon: FileQuestion, label: 'Quiz', color: 'bg-violet-100 text-violet-700' };
+  }
+  if (normalizedTitle.includes('assignment')) {
+    return { Icon: ClipboardList, label: 'Assignment', color: 'bg-amber/15 text-amber-700' };
+  }
+  if (normalizedTitle.includes('announcement')) {
+    return { Icon: Megaphone, label: 'Announcement', color: 'bg-cyan/15 text-cyan-800' };
+  }
+  if (normalizedTitle.includes('material')) {
+    return { Icon: BookOpen, label: 'Learning material', color: 'bg-emerald/10 text-emerald-700' };
+  }
+  if (normalizedTitle.includes('class')) {
+    return { Icon: CalendarDays, label: 'Class', color: 'bg-brand/10 text-brand' };
+  }
+  if (normalizedTitle.includes('certificate')) {
+    return { Icon: Award, label: 'Certificate', color: 'bg-amber/15 text-amber-700' };
+  }
+  return { Icon: Bell, label: 'Update', color: 'bg-slate-100 text-slate-600' };
+}
 
 function decodeApplicationServerKey(encodedKey) {
   const padding = '='.repeat((4 - encodedKey.length % 4) % 4);
@@ -243,13 +267,21 @@ export default function Notifications() {
         )}
       </section>
       <div className="space-y-2">
-        {data.map((n) => (
-          <button key={n.id} onClick={() => mark(n)} className={`card block w-full text-left ${n.read ? 'opacity-70' : 'border-l-4 border-l-brand'}`}>
-            <p className="font-medium">{n.title}</p>
-            {n.body && <p className="text-sm text-ink-soft">{n.body}</p>}
-            <p className="mt-1 text-xs text-ink-soft">{fmtDateTime(n.createdAt)}</p>
-          </button>
-        ))}
+        {data.map((n) => {
+          const { Icon, label, color } = notificationAppearance(n.title);
+          return (
+            <button key={n.id} onClick={() => mark(n)} className={`card flex w-full items-start gap-3 text-left ${n.read ? 'opacity-70' : 'border-l-4 border-l-brand'}`}>
+              <span role="img" aria-label={`${label} notification`} className={`mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl ${color}`}>
+                <Icon size={19} aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{n.title}</span>
+                {n.body && <span className="block text-sm text-ink-soft">{n.body}</span>}
+                <span className="mt-1 block text-xs text-ink-soft">{fmtDateTime(n.createdAt)}</span>
+              </span>
+            </button>
+          );
+        })}
         {!data.length && <p className="text-sm text-ink-soft">You're all caught up.</p>}
       </div>
     </>
