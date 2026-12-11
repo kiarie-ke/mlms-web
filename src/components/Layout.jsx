@@ -92,13 +92,19 @@ export default function Layout() {
     }
   };
   useEffect(() => {
+    if (!hasNotifications && !hasMessages) return undefined;
     const loadUnreadMessages = () => {
+      if (!hasMessages) return;
       api.get('/messages/unread-count')
         .then((r) => setUnreadMessages(r.unread))
         .catch((error) => console.error('Could not refresh unread message count', error));
     };
     const load = () => {
-      api.get('/notifications/count').then((r) => setUnread(r.unread)).catch(() => {});
+      if (hasNotifications) {
+        api.get('/notifications/count')
+          .then((r) => setUnread(r.unread))
+          .catch((error) => console.error('Could not refresh unread notification count', error));
+      }
       loadUnreadMessages();
     };
     const refresh = () => { if (!document.hidden) load(); };
@@ -112,7 +118,7 @@ export default function Layout() {
       window.removeEventListener('messages-read', onMessagesRead);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, []);
+  }, [hasNotifications, hasMessages]);
   return (
     <div className="flex min-h-screen bg-offwhite">
       {open && <button className="fixed inset-0 z-30 bg-navy/55 backdrop-blur-sm md:hidden" onClick={() => setOpen(false)} aria-label="Close navigation" />}

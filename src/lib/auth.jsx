@@ -70,7 +70,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    if (!user || user.mustChangePassword) return undefined;
+    if (!user || user.role === 'GUARDIAN' || user.mustChangePassword) return undefined;
     return startPresencePolling(user.id);
   }, [user?.id, user?.mustChangePassword]);
 

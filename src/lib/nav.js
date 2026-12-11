@@ -5,16 +5,17 @@ import {
 
 const icons = {
   dashboard: LayoutDashboard, calendar: CalendarDays, students: Users, admissions: UserPlus, cohorts: Layers, courses: BookOpen, learning: GraduationCap,
+  guardians: Users, guardianHome: Users,
   attendance: CalendarCheck, fees: Wallet, financials: Landmark, instructors: Users, assignments: ClipboardList, classes: Video,
   announcements: Megaphone, messages: MessageSquare, certification: Award, reports: BarChart3, admin: Settings, materials: FolderOpen,
   playground: Code2, quizzes: HelpCircle, grades: Medal, discussions: MessagesSquare, notifications: Bell,
 };
-const paths = { dashboard: '/' };
+const paths = { dashboard: '/', guardianHome: '/' };
 
 // [key, label] per role, mirroring the original portals.
 export const menus = {
   ADMIN: [
-    ['dashboard', 'Dashboard'], ['calendar', 'Calendar'], ['students', 'Students'], ['admissions', 'Admissions'], ['cohorts', 'Courses & Cohorts'],
+    ['dashboard', 'Dashboard'], ['calendar', 'Calendar'], ['students', 'Students'], ['guardians', 'Parents & Guardians'], ['admissions', 'Admissions'], ['cohorts', 'Courses & Cohorts'],
     ['attendance', 'Attendance'], ['fees', 'Fees & Payments'], ['financials', 'Financials'], ['instructors', 'Instructors'],
     ['courses', 'Learning Content'], ['assignments', 'Assignments'], ['classes', 'Online Classes'], ['announcements', 'Announcements'],
     ['messages', 'Messages'], ['certification', 'Certification'], ['reports', 'Reports'], ['admin', 'Administration'],
@@ -30,6 +31,9 @@ export const menus = {
     ['assignments', 'Assignments & Grading'], ['quizzes', 'Quizzes & Exams'], ['attendance', 'Attendance'], ['classes', 'Online Classes'],
     ['announcements', 'Announcements'], ['messages', 'Private Chat'], ['discussions', 'Group Discussion'], ['notifications', 'Notifications'],
     ['certification', 'Certification'], ['grades', 'Grades'],
+  ],
+  GUARDIAN: [
+    ['guardianHome', 'Family Dashboard'], ['notifications', 'Notifications'],
   ],
 };
 
