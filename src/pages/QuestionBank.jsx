@@ -35,7 +35,10 @@ function ImportQuestions({ moduleId, onClose, onImported }) {
     setBusy(true);
     setMessage('');
     try {
-      const result = await api.post('/question-bank/import', { moduleId, questions });
+      const result = await api.post('/question-bank/import', {
+        moduleId,
+        questions: questions.map(({ number, ...question }) => question),
+      });
       onImported(result.imported);
     } catch (error) {
       setMessage(errMsg(error));

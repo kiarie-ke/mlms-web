@@ -67,7 +67,7 @@ export default function GuardianDashboard() {
   }
   if (dashboardLoading || !dashboard) return <Loading error={dashboardError} />;
 
-  const { student, attendance, fees, academicProgress, alerts, announcements, upcoming } = dashboard;
+  const { student, attendance, fees, academicProgress, learningProgress, alerts, announcements, upcoming } = dashboard;
   return (
     <>
       <PageHeader title="Family Dashboard">
@@ -146,6 +146,66 @@ export default function GuardianDashboard() {
           description={student.cohortName ? `Class group: ${student.cohortName}` : 'No class group assigned'}
         />
       </div>
+
+      <section className="card mb-6" aria-labelledby="family-module-progress-heading">
+        <div className="mb-4">
+          <h2 id="family-module-progress-heading" className="font-display text-lg font-bold text-ink">
+            Learning progress by module
+          </h2>
+          <p className="mt-1 text-xs text-ink-soft">
+            Lessons marked complete and your child’s best quiz result in each module.
+          </p>
+        </div>
+        <div className="mb-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl bg-slate-50 p-4">
+            <p className="text-xs font-medium text-ink-soft">Overall lesson completion</p>
+            <p className="mt-1 text-xl font-bold text-ink">
+              {learningProgress.lessonPercent === null
+                ? 'No lessons yet'
+                : `${learningProgress.completedLessons}/${learningProgress.totalLessons} (${learningProgress.lessonPercent}%)`}
+            </p>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-4">
+            <p className="text-xs font-medium text-ink-soft">Average best quiz score</p>
+            <p className="mt-1 text-xl font-bold text-ink">
+              {learningProgress.quizAverage === null ? 'No quiz results yet' : `${learningProgress.quizAverage}%`}
+            </p>
+          </div>
+        </div>
+        {learningProgress.modules.length ? (
+          <div className="grid gap-3 md:grid-cols-2">
+            {learningProgress.modules.map((module) => (
+              <article key={module.id} className="rounded-xl border border-line p-4">
+                <h3 className="font-semibold text-ink">{friendlyCase(module.title)}</h3>
+                <p className="mt-2 text-sm text-ink-soft">
+                  Lessons: {module.completedLessons}/{module.totalLessons}
+                  {module.lessonPercent === null ? '' : ` · ${module.lessonPercent}% complete`}
+                </p>
+                {module.quizzes.length ? (
+                  <ul className="mt-3 space-y-2 border-t border-line pt-3">
+                    {module.quizzes.map((quiz) => (
+                      <li key={quiz.id} className="flex items-start justify-between gap-3 text-sm">
+                        <span className="text-ink-soft">{quiz.title}</span>
+                        <span className="shrink-0 font-semibold text-ink">
+                          {quiz.percent === null ? 'Not attempted' : `${quiz.score}/${quiz.total} (${quiz.percent}%)`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-3 border-t border-line pt-3 text-xs text-ink-soft">
+                    No quizzes published for this module yet.
+                  </p>
+                )}
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-xl bg-slate-50 p-4 text-sm text-ink-soft">
+            Module progress will appear here when the child is enrolled in a course.
+          </p>
+        )}
+      </section>
 
       <div className="grid gap-6 xl:grid-cols-2">
         <section id="family-attendance" className="card scroll-mt-24" aria-labelledby="family-attendance-heading">
