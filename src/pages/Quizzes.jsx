@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useConfirm } from '../providers/ConfirmProvider.jsx';
 import { useAuth } from '../lib/auth.jsx';
 import { api } from '../lib/api.js';
@@ -131,9 +132,30 @@ function Builder({ cohorts, onClose, onSaved }) {
   const [form, setForm] = useState({
     title: '',
     cohortId: '',
+    moduleId: '',
     description: '',
     reviewEnabled: false,
   });
+  const [modules, setModules] = useState([]);
+  const [moduleError, setModuleError] = useState('');
+  const selectedCourseId = cohorts?.find((cohort) => cohort.id === form.cohortId)?.courseId;
+  useEffect(() => {
+    let active = true;
+    setModules([]);
+    setModuleError('');
+    if (selectedCourseId) {
+      api.get(`/courses/${selectedCourseId}`)
+        .then((course) => {
+          if (active) setModules(course.modules);
+        })
+        .catch((err) => {
+          if (active) setModuleError(errMsg(err));
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [selectedCourseId]);
   const [qs, setQs] = useState([blank()]);
   const [msg, setMsg] = useState('');
   const setQ = (i, patch) => setQs(qs.map((q, k) => (k === i ? { ...q, ...patch } : q)));
@@ -144,7 +166,12 @@ function Builder({ cohorts, onClose, onSaved }) {
         ...q,
         options: q.options.map((o) => o.trim()).filter(Boolean),
       }));
-      await api.post('/quizzes', { ...form, published: true, questions });
+      await api.post('/quizzes', {
+        ...form,
+        moduleId: form.moduleId || undefined,
+        published: true,
+        questions,
+      });
       onSaved();
     } catch (err) {
       setMsg(errMsg(err));
@@ -157,15 +184,29 @@ function Builder({ cohorts, onClose, onSaved }) {
           label="Cohort"
           required
           value={form.cohortId}
-          onChange={(e) => setForm({ ...form, cohortId: e.target.value })}
+          onChange={(e) => setForm({ ...form, cohortId: e.target.value, moduleId: '' })}
         >
           <option value="">Select…</option>
           {cohorts?.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name}
+              {c.name} — {c.course.title}
             </option>
           ))}
         </Select>
+        <Select
+          label="Module (optional)"
+          value={form.moduleId}
+          disabled={!form.cohortId || !modules.length}
+          onChange={(e) => setForm({ ...form, moduleId: e.target.value })}
+        >
+          <option value="">Cohort-wide quiz</option>
+          {modules.map((module) => (
+            <option key={module.id} value={module.id}>
+              {module.title}
+            </option>
+          ))}
+        </Select>
+        <Notice error>{moduleError}</Notice>
         <Field
           label="Title"
           required
@@ -238,6 +279,8 @@ function Builder({ cohorts, onClose, onSaved }) {
 export default function Quizzes() {
   const { user } = useAuth();
   const confirm = useConfirm();
+  const [searchParams] = useSearchParams();
+  const moduleId = searchParams.get('moduleId');
   const staff = user.role !== 'STUDENT';
   const { data, error, reload } = useFetch('/quizzes');
   const cohorts = useFetch(staff ? '/cohorts' : null);
@@ -245,6 +288,8 @@ export default function Quizzes() {
   const [building, setBuilding] = useState(false);
   const [attempts, setAttempts] = useState(null);
   const [reviewing, setReviewing] = useState(null);
+  const rows = moduleId ? data?.filter((quiz) => quiz.moduleId === moduleId) : data;
+  const moduleTitle = data?.find((quiz) => quiz.moduleId === moduleId)?.module?.title;
 
   const showAttempts = async (q) =>
     setAttempts({ quiz: q, rows: await api.get(`/quizzes/${q.id}/attempts`) });
@@ -262,7 +307,7 @@ export default function Quizzes() {
   if (!data) return <Loading error={error} />;
   return (
     <>
-      <PageHeader title={staff ? 'Quizzes & exams' : 'Quizzes'}>
+      <PageHeader title={moduleTitle ? `${moduleTitle} quizzes` : staff ? 'Quizzes & exams' : 'Quizzes'}>
         {staff && (
           <button className="btn-primary" onClick={() => setBuilding(true)}>
             New quiz
@@ -270,7 +315,8 @@ export default function Quizzes() {
         )}
       </PageHeader>
       <Table
-        rows={data}
+        rows={rows}
+        empty={moduleId ? 'No quizzes have been published for this module yet.' : undefined}
         columns={[
           {
             header: 'Quiz',
@@ -281,6 +327,7 @@ export default function Quizzes() {
               </>
             ),
           },
+          { header: 'Module', cell: (q) => q.module?.title ?? 'Cohort-wide' },
           { header: 'Questions', cell: (q) => q.questionCount },
           staff
             ? { header: 'Attempts', cell: (q) => q._count?.attempts ?? 0 }

@@ -7,6 +7,18 @@ import RichEditor from '../components/RichEditor.jsx';
 import SharedLearningNotes from '../components/SharedLearningNotes.jsx';
 import { errMsg } from '../lib/format.js';
 
+const starterModules = [
+  'Computer Basics',
+  'Entrepreneurship',
+  'Communication Skills',
+  'HTML',
+  'CSS',
+  'JavaScript',
+  'React',
+  'Node.js',
+  'SQLite',
+];
+
 // Files and links attached to a single lesson.
 function Attachments({ lessonId }) {
   const { data, reload } = useFetch(`/lessons/${lessonId}`);
@@ -56,6 +68,7 @@ function CourseTree({ id }) {
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
   const [msg, setMsg] = useState('');
+  const [addingStarterModules, setAddingStarterModules] = useState(false);
 
   const openModal = (m) => { setForm(m.initial ?? {}); setMsg(''); setModal(m); };
   const save = async (e) => {
@@ -83,10 +96,28 @@ function CourseTree({ id }) {
     await api.del(path);
     reload();
   };
+  const addStarterModules = async () => {
+    const existing = new Set(data.modules.map((module) => module.title.trim().toLowerCase()));
+    const missing = starterModules.filter((title) => !existing.has(title.toLowerCase()));
+    setAddingStarterModules(true);
+    setMsg('');
+    try {
+      for (const title of missing) await api.post(`/courses/${id}/modules`, { title });
+      reload();
+    } catch (err) {
+      setMsg(errMsg(err));
+      reload();
+    } finally {
+      setAddingStarterModules(false);
+    }
+  };
 
   if (!data) return <Loading />;
   return (
     <div className="mt-4 space-y-3">
+      <p className="text-sm text-ink-soft">
+        Add lessons for module notes, then use lesson notes or attachments to upload files and links.
+      </p>
       {data.modules.map((m) => (
         <div key={m.id} className="rounded-sm border border-line p-3">
           <div className="flex items-center justify-between">
@@ -110,7 +141,15 @@ function CourseTree({ id }) {
           </ul>
         </div>
       ))}
-      <button className="btn-ghost" onClick={() => openModal({ kind: 'module' })}>+ Add module</button>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn-ghost" onClick={() => openModal({ kind: 'module' })}>+ Add module</button>
+        {starterModules.some((title) => !data.modules.some((module) => module.title.trim().toLowerCase() === title.toLowerCase())) && (
+          <button className="btn-ghost" onClick={addStarterModules} disabled={addingStarterModules}>
+            {addingStarterModules ? 'Adding modules…' : 'Add the 9 suggested modules'}
+          </button>
+        )}
+      </div>
+      <Notice error>{msg}</Notice>
       {modal && (
         <Modal wide={modal.kind !== 'module'} title={modal.kind === 'module' ? 'New module' : modal.kind === 'lesson' ? 'New lesson' : 'Edit lesson'} onClose={() => setModal(null)}>
           <form onSubmit={save}>

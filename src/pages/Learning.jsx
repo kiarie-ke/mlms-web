@@ -31,6 +31,22 @@ export default function Learning() {
                   ))}
                   {!m.lessons.length && <li className="text-sm text-ink-soft">Lessons coming soon.</li>}
                 </ul>
+                <div className="mt-4 border-t border-line pt-3">
+                  <p className="mb-1 text-sm font-medium">Module quizzes</p>
+                  {m.quizzes.length ? (
+                    <ul className="space-y-1">
+                      {m.quizzes.map((quiz) => (
+                        <li key={quiz.id}>
+                          <Link className="text-sm text-brand hover:underline" to={`/quizzes?moduleId=${m.id}`}>
+                            {quiz.title}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-ink-soft">No quiz published yet.</p>
+                  )}
+                </div>
               </div>
             ))}
           </div>
