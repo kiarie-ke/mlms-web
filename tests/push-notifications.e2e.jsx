@@ -6,11 +6,16 @@ import Notifications from '../src/pages/Notifications.jsx';
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
+  put: vi.fn(),
   del: vi.fn(),
 }));
 
 vi.mock('../src/lib/api.js', () => ({
-  api: { get: mocks.get, post: mocks.post, del: mocks.del },
+  api: { get: mocks.get, post: mocks.post, put: mocks.put, del: mocks.del },
+}));
+
+vi.mock('../src/lib/auth.jsx', () => ({
+  useAuth: () => ({ user: { role: 'GUARDIAN' } }),
 }));
 
 vi.mock('../src/components/ui.jsx', async (importOriginal) => {
@@ -47,8 +52,11 @@ describe('browser push settings', () => {
       static permission = 'default';
       static requestPermission = vi.fn().mockResolvedValue('granted');
     });
-    mocks.get.mockResolvedValue({ enabled: true, publicKey: 'Bg' });
+    mocks.get.mockImplementation((path) => path === '/notifications/push-config'
+      ? Promise.resolve({ enabled: true, publicKey: 'Bg' })
+      : Promise.resolve({ enabled: false, available: true }));
     mocks.post.mockResolvedValue({ ok: true });
+    mocks.put.mockResolvedValue({ enabled: true, available: true });
     mocks.del.mockResolvedValue({ removed: true });
   });
 
@@ -87,5 +95,41 @@ describe('browser push settings', () => {
 
     expect(await screen.findByText(/Browser push is not configured on the LMS server/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Enable browser push' })).not.toBeInTheDocument();
+  });
+
+  it('lets guardians opt into email alerts for linked students', async () => {
+    render(<Notifications />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Enable email alerts' }));
+
+    await waitFor(() => {
+      expect(mocks.put).toHaveBeenCalledWith('/guardians/mine/email-alerts', { enabled: true });
+    });
+    expect(await screen.findByRole('button', { name: 'Turn off email alerts' })).toBeInTheDocument();
+    expect(screen.getByText(/about one hour beforehand/)).toBeInTheDocument();
+  });
+
+  it('explains when guardian email alerts are unavailable on the server', async () => {
+    mocks.get.mockImplementation((path) => path === '/notifications/push-config'
+      ? Promise.resolve({ enabled: true, publicKey: 'Bg' })
+      : Promise.resolve({ enabled: false, available: false }));
+    render(<Notifications />);
+
+    expect(await screen.findByText(/Email alerts are not configured on the LMS server/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Enable email alerts' })).not.toBeInTheDocument();
+  });
+
+  it('lets guardians opt out when server email configuration is unavailable', async () => {
+    mocks.get.mockImplementation((path) => path === '/notifications/push-config'
+      ? Promise.resolve({ enabled: true, publicKey: 'Bg' })
+      : Promise.resolve({ enabled: true, available: false }));
+    mocks.put.mockResolvedValue({ enabled: false, available: false });
+    render(<Notifications />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn off email alerts' }));
+
+    await waitFor(() => {
+      expect(mocks.put).toHaveBeenCalledWith('/guardians/mine/email-alerts', { enabled: false });
+    });
+    expect(await screen.findByText(/Email alerts are not configured on the LMS server/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Turn off email alerts' })).not.toBeInTheDocument();
   });
 });
