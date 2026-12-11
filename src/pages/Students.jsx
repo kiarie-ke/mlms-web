@@ -8,6 +8,20 @@ import { errMsg, fmtDate } from '../lib/format.js';
 
 const STATUSES = ['ACTIVE', 'SUSPENDED', 'GRADUATED', 'DEFERRED'];
 const empty = { name: '', email: '', phone: '', cohortId: '' };
+const csvCell = (value) => {
+  let text = String(value ?? '');
+  if (/^\s*[=+\-@]/.test(text)) text = `'${text}`;
+  return `"${text.replaceAll('"', '""')}"`;
+};
+const downloadCsv = (filename, headers, rows = []) => {
+  const content = [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
 
 export default function Students() {
   const { user } = useAuth();
@@ -24,6 +38,12 @@ export default function Students() {
   const [sel, setSel] = useState([]);
   const [cohortFilter, setCohortFilter] = useState('');
   const [mineOnly, setMineOnly] = useState(true);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importFile, setImportFile] = useState(null);
+  const [importPreview, setImportPreview] = useState(null);
+  const [importResult, setImportResult] = useState(null);
+  const [importError, setImportError] = useState('');
+  const [importBusy, setImportBusy] = useState(false);
   const instructors = useFetch(admin ? '/instructors' : null);
   const toggleSel = (id) => setSel((x) => (x.includes(id) ? x.filter((i) => i !== id) : [...x, id]));
   const assign = async (instructorId) => {
@@ -82,6 +102,52 @@ export default function Students() {
     await api.del(`/students/${s.id}`);
     reload();
   };
+  const previewImport = async () => {
+    if (!importFile) return;
+    setImportBusy(true);
+    setImportError('');
+    setImportResult(null);
+    try {
+      const body = new FormData();
+      body.append('file', importFile);
+      setImportPreview(await api.post('/students/import/preview', body));
+    } catch (err) {
+      setImportError(errMsg(err));
+      setImportPreview(null);
+    } finally {
+      setImportBusy(false);
+    }
+  };
+  const importStudents = async () => {
+    const rows = importPreview?.rows.filter((row) => row.errors.length === 0) ?? [];
+    if (!rows.length) return;
+    setImportBusy(true);
+    setImportError('');
+    try {
+      const result = await api.post('/students/import', {
+        rows: rows.map(({ rowNumber, name, email, phone, cohortId }) => ({
+          rowNumber,
+          name,
+          email,
+          phone,
+          cohortId,
+        })),
+      });
+      setImportResult(result);
+      reload();
+    } catch (err) {
+      setImportError(errMsg(err));
+    } finally {
+      setImportBusy(false);
+    }
+  };
+  const closeImport = () => {
+    setImportOpen(false);
+    setImportFile(null);
+    setImportPreview(null);
+    setImportResult(null);
+    setImportError('');
+  };
 
   if (!data) return <Loading error={error} />;
   const rows = data.filter((s) => `${s.user.name} ${s.user.email} ${s.admissionNo}`.toLowerCase().includes(q.toLowerCase())
@@ -100,7 +166,18 @@ export default function Students() {
           </select>
         )}
         {admin && cohortFilter && <button className="btn-ghost" onClick={autoAssign}>Split evenly</button>}
-        {admin && <button className="btn-primary" onClick={() => { setEditingId(null); setForm(empty); setMsg({ text: '', error: false }); setOpen(true); }}>Add student</button>}
+        {admin && (
+          <>
+            <button className="btn-ghost" onClick={() => {
+              setImportFile(null);
+              setImportPreview(null);
+              setImportResult(null);
+              setImportError('');
+              setImportOpen(true);
+            }}>Import from sheet</button>
+            <button className="btn-primary" onClick={() => { setEditingId(null); setForm(empty); setMsg({ text: '', error: false }); setOpen(true); }}>Add student</button>
+          </>
+        )}
       </PageHeader>
       <section className="mb-8" aria-labelledby="student-follow-up-heading">
         <div className="mb-3">
@@ -209,6 +286,133 @@ export default function Students() {
             <Notice error={msg.error}>{msg.text}</Notice>
             <button className="btn-primary w-full">{editingId ? 'Save changes' : 'Create student'}</button>
           </form>
+        </Modal>
+      )}
+      {importOpen && (
+        <Modal title="Import students from a sheet" onClose={closeImport} wide>
+          {!importResult ? (
+            <div className="space-y-4">
+              <p className="text-sm text-ink-soft">
+                Upload an Excel (.xlsx) or CSV sheet with <strong>name</strong> and <strong>email</strong> columns.
+                Phone and cohort are optional; cohort values must match an existing cohort name.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => downloadCsv('modara-student-import-template.csv', ['name', 'email', 'phone', 'cohort'])}
+                >
+                  Download sheet template
+                </button>
+                <span className="self-center text-xs text-ink-soft">Up to 500 students, file size up to 2 MB.</span>
+              </div>
+              <label className="block text-sm font-medium text-ink">
+                Spreadsheet file
+                <input
+                  className="input mt-1"
+                  type="file"
+                  accept=".csv,.xlsx"
+                  onChange={(event) => {
+                    setImportFile(event.target.files?.[0] ?? null);
+                    setImportPreview(null);
+                    setImportError('');
+                  }}
+                />
+              </label>
+              <div className="flex justify-end">
+                <button type="button" className="btn-primary" disabled={!importFile || importBusy} onClick={previewImport}>
+                  {importBusy ? 'Reading sheet…' : 'Preview sheet'}
+                </button>
+              </div>
+              {importError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{importError}</p>}
+              {importPreview && (
+                <>
+                  <div className="rounded-xl bg-slate-50 p-3 text-sm">
+                    <strong>{importPreview.validCount}</strong> ready to import · <strong>{importPreview.invalidCount}</strong> need fixing.
+                    Invalid or duplicate rows will not be imported.
+                  </div>
+                  <div className="max-h-72 overflow-auto rounded-xl border border-line">
+                    <table className="w-full text-left text-sm">
+                      <thead className="sticky top-0 bg-slate-50">
+                        <tr>
+                          <th className="p-2">Row</th><th className="p-2">Name</th><th className="p-2">Email</th>
+                          <th className="p-2">Cohort</th><th className="p-2">Check</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {importPreview.rows.map((row) => (
+                          <tr key={row.rowNumber} className="border-t border-line align-top">
+                            <td className="p-2">{row.rowNumber}</td>
+                            <td className="p-2">{row.name || '—'}</td>
+                            <td className="p-2">{row.email || '—'}</td>
+                            <td className="p-2">{row.cohortName || '—'}</td>
+                            <td className={`p-2 ${row.errors.length ? 'text-red-700' : 'text-emerald'}`}>
+                              {row.errors.length ? row.errors.join('; ') : 'Ready'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="max-w-xl text-xs text-ink-soft">
+                      Imported accounts receive unique temporary passwords and must change them at first sign-in.
+                      Download the passwords after import; they will not be shown again.
+                    </p>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      disabled={importBusy || importPreview.validCount === 0}
+                      onClick={importStudents}
+                    >
+                      {importBusy ? 'Importing…' : `Import ${importPreview.validCount} students`}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <p role="status" className="rounded-xl bg-emerald/10 p-4 text-sm text-emerald">
+                Imported {importResult.createdCount} students; skipped {importResult.skippedCount} rows.
+              </p>
+              {importResult.createdCount > 0 && (
+                <>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => downloadCsv(
+                      'modara-student-login-details.csv',
+                      ['name', 'email', 'admissionNo', 'temporaryPassword'],
+                      importResult.created.map(({ name, email, admissionNo, temporaryPassword }) => [name, email, admissionNo, temporaryPassword]),
+                    )}
+                  >
+                    Download login details
+                  </button>
+                  <p className="text-sm text-amber-800">
+                    Keep this file private and share each temporary password securely with its student.
+                  </p>
+                </>
+              )}
+              {importResult.skipped.length > 0 && (
+                <div className="max-h-64 overflow-auto rounded-xl border border-line">
+                  <table className="w-full text-left text-sm">
+                    <thead className="sticky top-0 bg-slate-50"><tr><th className="p-2">Row</th><th className="p-2">Email</th><th className="p-2">Reason</th></tr></thead>
+                    <tbody>
+                      {importResult.skipped.map((row) => (
+                        <tr key={`${row.rowNumber}-${row.email}`} className="border-t border-line">
+                          <td className="p-2">{row.rowNumber}</td><td className="p-2">{row.email}</td><td className="p-2">{row.reason}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <div className="flex justify-end">
+                <button type="button" className="btn-ghost" onClick={closeImport}>Close</button>
+              </div>
+            </div>
+          )}
         </Modal>
       )}
     </>
