@@ -68,6 +68,35 @@ describe('guardian family dashboard', () => {
           average: secondStudent ? 88 : 85,
           recent: [{ id: `${path}-grade`, kind: 'Assignment', title: 'HTML project', score: 17, max: 20, feedback: 'Good work', date: new Date().toISOString() }],
         },
+        learningProgress: secondStudent
+          ? {
+            completedLessons: 0,
+            totalLessons: 0,
+            lessonPercent: null,
+            quizAverage: null,
+            modules: [],
+          }
+          : {
+            completedLessons: 3,
+            totalLessons: 5,
+            lessonPercent: 60,
+            quizAverage: 75,
+            modules: [{
+              id: 'module-1',
+              title: 'Web basics',
+              completedLessons: 3,
+              totalLessons: 5,
+              lessonPercent: 60,
+              quizAverage: 75,
+              quizzes: [{
+                id: 'quiz-1',
+                title: 'HTML basics',
+                score: 3,
+                total: 4,
+                percent: 75,
+              }],
+            }],
+          },
         alerts: secondStudent ? [] : [
           {
             type: 'FEE_OVERDUE',
@@ -98,6 +127,9 @@ describe('guardian family dashboard', () => {
     expect(screen.getByText('Your child')).toBeInTheDocument();
     expect(screen.getByText('Program: Junior Software Development')).toBeInTheDocument();
     expect(screen.getByText('Student ID: MOD-2026-0001 · Class group: JSD-DEC-2026')).toBeInTheDocument();
+    expect(screen.getByText('3/5 (60%)')).toBeInTheDocument();
+    expect(screen.getByText('HTML basics')).toBeInTheDocument();
+    expect(screen.getByText('3/4 (75%)')).toBeInTheDocument();
     expect(screen.getByText('8 of 10 recorded classes attended')).toBeInTheDocument();
     expect(screen.getByText('Across all unpaid and partially paid invoices')).toBeInTheDocument();
     const feeAlert = screen.getByRole('link', { name: /Overdue fee/ });
@@ -114,6 +146,8 @@ describe('guardian family dashboard', () => {
     expect(screen.getByText('KES 8,000')).toBeInTheDocument();
     expect(screen.getByText('88%')).toBeInTheDocument();
     expect(screen.getByText('Web Development')).toBeInTheDocument();
+    expect(screen.getByText('No lessons yet')).toBeInTheDocument();
+    expect(screen.getByText('No quiz results yet')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Academic progress' })).toBeInTheDocument();
     expect(screen.getByText('HTML project')).toBeInTheDocument();
     expect(screen.queryByText('Overdue fee')).not.toBeInTheDocument();
