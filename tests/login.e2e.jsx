@@ -36,6 +36,24 @@ describe('login and role routes', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('shows an inclusive Jamhuri Day greeting on December 12', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 12, 12));
+    vi.stubGlobal('fetch', vi.fn(() => jsonResponse({ message: 'Unauthorized' }, 401)));
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Happy Jamhuri Day! Celebrating Kenya’s freedom, unity, and brighter future.',
+    );
   });
 
   it('redirects an unauthenticated visit to the login page', async () => {

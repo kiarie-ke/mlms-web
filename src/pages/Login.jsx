@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, BookOpen, Code2, GraduationCap, Sparkles } from 'lucide-react';
+import { ArrowRight, BookOpen, Code2, Flag, GraduationCap, Sparkles } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { Field } from '../components/ui.jsx';
 import { Link } from 'react-router-dom';
@@ -11,6 +11,8 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const today = new Date();
+  const isJamhuriDay = today.getMonth() === 11 && today.getDate() === 12;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -83,6 +85,12 @@ export default function Login() {
             <div className="mx-auto mb-5 hidden h-14 w-14 place-items-center rounded-2xl bg-brand/10 text-brand md:grid">
               <GraduationCap size={28} strokeWidth={1.8} />
             </div>
+            {isJamhuriDay && (
+              <p role="status" className="mb-5 flex items-center justify-center gap-2 rounded-xl border border-emerald/20 bg-emerald/5 px-4 py-3 text-sm font-semibold text-emerald">
+                <Flag size={17} aria-hidden="true" />
+                <span>Happy Jamhuri Day! Celebrating Kenya’s freedom, unity, and brighter future.</span>
+              </p>
+            )}
             <h1 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">Welcome back</h1>
             <p className="mt-2 text-sm leading-6 text-ink-soft">Sign in to continue to your learning portal.</p>
           </div>
