@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   post: vi.fn(),
   put: vi.fn(),
   del: vi.fn(),
+  notifications: [],
 }));
 
 vi.mock('../src/lib/api.js', () => ({
@@ -22,7 +23,11 @@ vi.mock('../src/components/ui.jsx', async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,
-    useFetch: () => ({ data: [], error: '', reload: vi.fn() }),
+    useFetch: (path) => ({
+      data: path === '/notifications' ? mocks.notifications : [],
+      error: '',
+      reload: vi.fn(),
+    }),
   };
 });
 
@@ -32,6 +37,7 @@ let subscription;
 
 describe('browser push settings', () => {
   beforeEach(() => {
+    mocks.notifications = [];
     subscription = {
       endpoint: 'https://fcm.googleapis.com/fcm/send/browser-test',
       toJSON: () => ({ keys: { p256dh: 'public-key', auth: 'auth-key' } }),
@@ -95,6 +101,21 @@ describe('browser push settings', () => {
 
     expect(await screen.findByText(/Browser push is not configured on the LMS server/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Enable browser push' })).not.toBeInTheDocument();
+  });
+
+  it('shows an icon that identifies each published item notification', async () => {
+    mocks.notifications = [
+      { id: 'quiz', title: 'New quiz', body: 'Computer Basics', createdAt: '2026-12-11T16:00:00.000Z', read: false },
+      { id: 'assignment', title: 'New assignment', body: 'HTML project', createdAt: '2026-12-11T16:00:00.000Z', read: false },
+      { id: 'material', title: 'New learning material', body: 'Lesson notes', createdAt: '2026-12-11T16:00:00.000Z', read: false },
+      { id: 'announcement', title: 'Announcement', body: 'School update', createdAt: '2026-12-11T16:00:00.000Z', read: false },
+    ];
+    render(<Notifications />);
+
+    expect(await screen.findByRole('img', { name: 'Quiz notification' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Assignment notification' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Learning material notification' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Announcement notification' })).toBeInTheDocument();
   });
 
   it('lets guardians opt into email alerts for linked students', async () => {
