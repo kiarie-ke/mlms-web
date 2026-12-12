@@ -11,8 +11,6 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const today = new Date();
-  const isJamhuriDay = today.getMonth() === 11 && today.getDate() === 12;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -85,24 +83,6 @@ export default function Login() {
             <div className="mx-auto mb-5 hidden h-14 w-14 place-items-center rounded-2xl bg-brand/10 text-brand md:grid">
               <GraduationCap size={28} strokeWidth={1.8} />
             </div>
-            {isJamhuriDay && (
-              <section role="status" aria-label="Jamhuri Day greeting" className="jamhuri-banner relative mb-5 overflow-hidden rounded-2xl border border-line px-4 py-5 text-center shadow-sm">
-                <div className="jamhuri-flag" aria-hidden="true">
-                  <svg className="jamhuri-shield" viewBox="0 0 80 110" focusable="false">
-                    <path d="M12 12 40 4l28 8-4 58c-2 15-14 27-24 34C30 97 18 85 16 70Z" fill="#111827" stroke="white" strokeWidth="4" />
-                    <path d="M21 19 40 14l19 5-3 49c-1 10-8 19-16 25-8-6-15-15-16-25Z" fill="#b91c1c" stroke="white" strokeWidth="3" />
-                    <path d="M40 17v76M25 42h30M24 61h32" fill="none" stroke="white" strokeWidth="5" />
-                    <path d="m6 7 3 2 65 93-3 2Z M74 7l-3 2L6 102l3 2Z" fill="#f8fafc" stroke="#111827" strokeWidth="2" />
-                  </svg>
-                </div>
-                <p className="relative font-display text-lg font-bold text-white drop-shadow">
-                  Happy Jamhuri Day
-                </p>
-                <p className="relative mt-1 text-xs font-medium text-white drop-shadow">
-                  Celebrating Kenya’s freedom, unity, and brighter future.
-                </p>
-              </section>
-            )}
             <h1 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">Welcome back</h1>
             <p className="mt-2 text-sm leading-6 text-ink-soft">Sign in to continue to your learning portal.</p>
           </div>
