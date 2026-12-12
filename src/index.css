@@ -20,45 +20,6 @@
   .td { @apply px-4 py-4 text-sm text-slate-700 sm:px-5; }
 }
 
-.jamhuri-banner { isolation: isolate; background: #07111f; }
-.jamhuri-flag {
-  position: absolute;
-  z-index: -1;
-  inset: -12% -4%;
-  background:
-    linear-gradient(180deg,
-      #050505 0 29%,
-      #f8fafc 29% 34%,
-      #b91c1c 34% 64%,
-      #f8fafc 64% 69%,
-      #087443 69% 100%);
-  box-shadow: inset 0 0 28px rgb(0 0 0 / 38%);
-  transform-origin: left center;
-  animation: jamhuri-flag-wave 3.2s ease-in-out infinite alternate;
-}
-.jamhuri-flag::after {
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(105deg, transparent 0 18px, rgb(255 255 255 / 13%) 25px, rgb(0 0 0 / 15%) 34px, transparent 43px);
-  content: "";
-}
-.jamhuri-shield {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 2rem;
-  height: 2.75rem;
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 70%));
-  transform: translate(-50%, -50%);
-}
-@keyframes jamhuri-flag-wave {
-  from { transform: perspective(480px) rotateY(-7deg) skewY(-1deg) scale(1.04); }
-  to { transform: perspective(480px) rotateY(7deg) skewY(1deg) scale(1.08); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .jamhuri-flag { animation: none; }
-}
-
 .receipt-print-scene { position: relative; }
 .receipt-printer {
   position: relative;

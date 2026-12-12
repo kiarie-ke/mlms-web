@@ -39,25 +39,6 @@ describe('login and role routes', () => {
     vi.useRealTimers();
   });
 
-  it('shows an inclusive Jamhuri Day greeting on December 12', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 11, 12, 12));
-    vi.stubGlobal('fetch', vi.fn(() => jsonResponse({ message: 'Unauthorized' }, 401)));
-    render(
-      <MemoryRouter initialEntries={['/login']}>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
-      </MemoryRouter>,
-    );
-
-    const greeting = await screen.findByRole('status', { name: 'Jamhuri Day greeting' });
-    expect(greeting).toHaveTextContent('Happy Jamhuri Day');
-    expect(greeting).toHaveTextContent('Celebrating Kenya’s freedom, unity, and brighter future.');
-    expect(greeting.querySelector('.jamhuri-flag')).toBeInTheDocument();
-    expect(greeting.querySelector('.jamhuri-shield')).toBeInTheDocument();
-  });
-
   it('redirects an unauthenticated visit to the login page', async () => {
     vi.stubGlobal('fetch', vi.fn(() => jsonResponse({ message: 'Unauthorized' }, 401)));
     render(
