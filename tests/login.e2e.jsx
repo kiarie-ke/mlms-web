@@ -51,9 +51,11 @@ describe('login and role routes', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Happy Jamhuri Day! Celebrating Kenya’s freedom, unity, and brighter future.',
-    );
+    const greeting = await screen.findByRole('status', { name: 'Jamhuri Day greeting' });
+    expect(greeting).toHaveTextContent('Happy Jamhuri Day');
+    expect(greeting).toHaveTextContent('Celebrating Kenya’s freedom, unity, and brighter future.');
+    expect(greeting.querySelector('.jamhuri-flag')).toBeInTheDocument();
+    expect(greeting.querySelector('.jamhuri-shield')).toBeInTheDocument();
   });
 
   it('redirects an unauthenticated visit to the login page', async () => {
