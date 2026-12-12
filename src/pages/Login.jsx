@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, BookOpen, Code2, Flag, GraduationCap, Sparkles } from 'lucide-react';
+import { ArrowRight, BookOpen, Code2, GraduationCap, Sparkles } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { Field } from '../components/ui.jsx';
 import { Link } from 'react-router-dom';
@@ -86,10 +86,22 @@ export default function Login() {
               <GraduationCap size={28} strokeWidth={1.8} />
             </div>
             {isJamhuriDay && (
-              <p role="status" className="mb-5 flex items-center justify-center gap-2 rounded-xl border border-emerald/20 bg-emerald/5 px-4 py-3 text-sm font-semibold text-emerald">
-                <Flag size={17} aria-hidden="true" />
-                <span>Happy Jamhuri Day! Celebrating Kenya’s freedom, unity, and brighter future.</span>
-              </p>
+              <section role="status" aria-label="Jamhuri Day greeting" className="jamhuri-banner relative mb-5 overflow-hidden rounded-2xl border border-line px-4 py-5 text-center shadow-sm">
+                <div className="jamhuri-flag" aria-hidden="true">
+                  <svg className="jamhuri-shield" viewBox="0 0 80 110" focusable="false">
+                    <path d="M12 12 40 4l28 8-4 58c-2 15-14 27-24 34C30 97 18 85 16 70Z" fill="#111827" stroke="white" strokeWidth="4" />
+                    <path d="M21 19 40 14l19 5-3 49c-1 10-8 19-16 25-8-6-15-15-16-25Z" fill="#b91c1c" stroke="white" strokeWidth="3" />
+                    <path d="M40 17v76M25 42h30M24 61h32" fill="none" stroke="white" strokeWidth="5" />
+                    <path d="m6 7 3 2 65 93-3 2Z M74 7l-3 2L6 102l3 2Z" fill="#f8fafc" stroke="#111827" strokeWidth="2" />
+                  </svg>
+                </div>
+                <p className="relative font-display text-lg font-bold text-white drop-shadow">
+                  Happy Jamhuri Day
+                </p>
+                <p className="relative mt-1 text-xs font-medium text-white drop-shadow">
+                  Celebrating Kenya’s freedom, unity, and brighter future.
+                </p>
+              </section>
             )}
             <h1 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">Welcome back</h1>
             <p className="mt-2 text-sm leading-6 text-ink-soft">Sign in to continue to your learning portal.</p>
