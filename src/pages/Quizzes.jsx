@@ -102,7 +102,9 @@ function Take({ id, onClose }) {
 
   const timerLabel = remainingSeconds == null
     ? ''
-    : `${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, '0')}`;
+    : remainingSeconds >= 86400
+      ? `${Math.floor(remainingSeconds / 86400)}d ${String(Math.floor((remainingSeconds % 86400) / 3600)).padStart(2, '0')}:${String(Math.floor((remainingSeconds % 3600) / 60)).padStart(2, '0')}:${String(remainingSeconds % 60).padStart(2, '0')}`
+      : `${String(Math.floor(remainingSeconds / 3600)).padStart(2, '0')}:${String(Math.floor((remainingSeconds % 3600) / 60)).padStart(2, '0')}:${String(remainingSeconds % 60).padStart(2, '0')}`;
   return (
     <Modal title={data?.title ?? 'Quiz'} onClose={onClose}>
       {!data ? (
@@ -187,6 +189,7 @@ function Builder({ cohorts, onClose, onSaved }) {
     opensAt: '',
     closesAt: '',
     timeLimitMinutes: '',
+    maxAttempts: '3',
     shuffleQuestions: false,
     shuffleOptions: false,
   });
@@ -245,6 +248,7 @@ function Builder({ cohorts, onClose, onSaved }) {
         opensAt,
         closesAt,
         timeLimitSeconds: form.timeLimitMinutes ? Number(form.timeLimitMinutes) * 60 : undefined,
+        maxAttempts: Number(form.maxAttempts),
         questionBankIds: selectedBankIds,
         shuffleQuestions: form.shuffleQuestions,
         shuffleOptions: form.shuffleOptions,
@@ -317,6 +321,7 @@ function Builder({ cohorts, onClose, onSaved }) {
           </section>
         )}
         <Field
+          aria-label="Quiz title"
           label="Title"
           required
           value={form.title}
@@ -328,15 +333,29 @@ function Builder({ cohorts, onClose, onSaved }) {
           value={form.description}
           onChange={(e) => setForm({ ...form, description: e.target.value })}
         />
+        <p className="mb-2 text-xs text-ink-soft">
+          The availability window controls when learners can start. The attempt time limit starts when they begin.
+        </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Opens at (optional)" type="datetime-local" value={form.opensAt}
             onChange={(e) => setForm({ ...form, opensAt: e.target.value })} />
           <Field label="Closes at (optional)" type="datetime-local" value={form.closesAt}
             onChange={(e) => setForm({ ...form, closesAt: e.target.value })} />
         </div>
-        <Field label="Time limit in minutes (optional)" type="number" min="1" max="180" step="1"
-          value={form.timeLimitMinutes}
-          onChange={(e) => setForm({ ...form, timeLimitMinutes: e.target.value })} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field aria-label="Time limit per attempt in minutes" label="Time limit per attempt (minutes, optional)" type="number" min="1" max="180" step="1"
+            value={form.timeLimitMinutes}
+            onChange={(e) => setForm({ ...form, timeLimitMinutes: e.target.value })} />
+          <label className="mb-3 block">
+            <span className="label">Attempts allowed per learner</span>
+            <select aria-label="Attempts allowed per learner" className="input" value={form.maxAttempts}
+              onChange={(e) => setForm({ ...form, maxAttempts: e.target.value })}>
+              {Array.from({ length: 10 }, (_, index) => index + 1).map((count) => (
+                <option key={count} value={count}>{count} {count === 1 ? 'attempt' : 'attempts'}</option>
+              ))}
+            </select>
+          </label>
+        </div>
         <label className="mb-3 flex items-center gap-2 text-sm">
           <input
             type="checkbox"
