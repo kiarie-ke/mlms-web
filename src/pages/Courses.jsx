@@ -5,7 +5,6 @@ import { api } from '../lib/api.js';
 import { Field, Loading, Modal, Notice, PageHeader, useFetch } from '../components/ui.jsx';
 import RichEditor from '../components/RichEditor.jsx';
 import SharedLearningNotes from '../components/SharedLearningNotes.jsx';
-import { getMissingCodingNotes } from '../data/codingNotes.js';
 import { errMsg } from '../lib/format.js';
 
 const starterModules = [
@@ -72,7 +71,6 @@ function CourseTree({ id }) {
   const [attachmentRevision, setAttachmentRevision] = useState(0);
   const [msg, setMsg] = useState('');
   const [addingStarterModules, setAddingStarterModules] = useState(false);
-  const [addingCodingNotes, setAddingCodingNotes] = useState(false);
 
   const openModal = (m) => {
     setForm(m.initial ?? {});
@@ -130,24 +128,7 @@ function CourseTree({ id }) {
       setAddingStarterModules(false);
     }
   };
-  const addCodingNotes = async () => {
-    setAddingCodingNotes(true);
-    setMsg('');
-    try {
-      for (const { moduleId, ...lesson } of getMissingCodingNotes(data.modules)) {
-        await api.post(`/modules/${moduleId}/lessons`, lesson);
-      }
-      reload();
-    } catch (err) {
-      setMsg(errMsg(err));
-      reload();
-    } finally {
-      setAddingCodingNotes(false);
-    }
-  };
-
   if (!data) return <Loading />;
-  const missingCodingNotes = getMissingCodingNotes(data.modules);
   return (
     <div className="mt-4 space-y-3">
       <p className="text-sm text-ink-soft">
@@ -178,16 +159,6 @@ function CourseTree({ id }) {
       ))}
       <div className="flex flex-wrap gap-2">
         <button className="btn-ghost" onClick={() => openModal({ kind: 'module' })}>+ Add module</button>
-        {missingCodingNotes.length > 0 && (
-          <>
-            <button className="btn-ghost" onClick={addCodingNotes} disabled={addingCodingNotes}>
-              {addingCodingNotes ? 'Adding coding notes…' : `Add coding notes (${missingCodingNotes.length} lessons)`}
-            </button>
-            <p className="basis-full text-xs text-ink-soft">
-              Adds original study notes with links to W3Schools tutorials in matching coding modules.
-            </p>
-          </>
-        )}
         {starterModules.some((title) => !data.modules.some((module) => module.title.trim().toLowerCase() === title.toLowerCase())) && (
           <button className="btn-ghost" onClick={addStarterModules} disabled={addingStarterModules}>
             {addingStarterModules ? 'Adding modules…' : 'Add the 9 suggested modules'}
