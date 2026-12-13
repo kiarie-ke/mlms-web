@@ -11,7 +11,7 @@ React 18 and Vite frontend for the MODARA Learning Management System. Tailwind C
 ## Portals & Features
 
 - **Administrator:** Cohort management, admissions, fee invoicing, attendance tracking, and staff accounts. New monthly tuition invoices and plans default to KES 8,000 per student, with discounts capped at KES 4,000; admins create invoices each month. Existing fee plans and invoices are unchanged.
-- **Instructor:** Lesson notes with rich-text editor, assignments grading, quizzes, and cohort announcements.
+- **Instructor:** Lesson notes with rich-text editor, assignments grading, quizzes, and cohort announcements. The course manager can add original coding starter notes with W3Schools tutorial links to matching HTML, CSS, JavaScript, React, Node.js, and SQLite modules.
 - **Student:** Modular learning paths, code playground, assignment submissions, fee balance, and verifiable certificates.
 - **Interactive Code Playground:** In-browser Monaco editor with live HTML/CSS/JS preview and WebContainers.
 - **Installable PWA:** Works as a standalone desktop and mobile application via HTTPS.
