@@ -17,7 +17,7 @@ import {
 } from '../components/ui.jsx';
 import { errMsg, fmtDate, fmtDateTime } from '../lib/format.js';
 
-function Review({ id }) {
+export function Review({ id }) {
   const { data, error } = useFetch(`/quizzes/${id}/attempt`);
   if (!data) return <Loading error={error} />;
   return (
@@ -33,7 +33,13 @@ function Review({ id }) {
           {q.options.map((option, j) => (
             <p
               key={j}
-              className={`py-0.5 text-sm ${j === q.answer ? 'font-semibold text-green-700' : ''}`}
+              className={`py-0.5 text-sm ${
+                j === q.answer
+                  ? 'font-semibold text-green-700'
+                  : j === q.selected
+                    ? 'rounded bg-red-50 px-2 font-semibold text-red-700'
+                    : ''
+              }`}
             >
               {option}
               {j === q.answer && ' — Correct answer'}
