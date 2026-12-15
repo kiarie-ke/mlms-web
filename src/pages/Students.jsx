@@ -4,10 +4,10 @@ import { useConfirm } from '../providers/ConfirmProvider.jsx';
 import { useAuth } from '../lib/auth.jsx';
 import { api } from '../lib/api.js';
 import { Badge, Field, Loading, Modal, Notice, PageHeader, Select, Table, useFetch } from '../components/ui.jsx';
-import { errMsg, fmtDate } from '../lib/format.js';
+import { errMsg, fmtDate, kes } from '../lib/format.js';
 
 const STATUSES = ['ACTIVE', 'SUSPENDED', 'GRADUATED', 'DEFERRED'];
-const empty = { name: '', email: '', phone: '', cohortId: '' };
+const empty = { name: '', email: '', phone: '', cohortId: '', monthlyDiscount: '0' };
 const csvCell = (value) => {
   let text = String(value ?? '');
   if (/^\s*[=+\-@]/.test(text)) text = `'${text}`;
@@ -74,6 +74,7 @@ export default function Students() {
           name: form.name,
           email: form.email,
           phone: form.phone.trim() || null,
+          monthlyDiscount: Number(form.monthlyDiscount),
         });
         setOpen(false);
         setEditingId(null);
@@ -125,12 +126,13 @@ export default function Students() {
     setImportError('');
     try {
       const result = await api.post('/students/import', {
-        rows: rows.map(({ rowNumber, name, email, phone, cohortId }) => ({
+        rows: rows.map(({ rowNumber, name, email, phone, cohortId, monthlyDiscount }) => ({
           rowNumber,
           name,
           email,
           phone,
           cohortId,
+          monthlyDiscount,
         })),
       });
       setImportResult(result);
@@ -244,6 +246,7 @@ export default function Students() {
           { header: 'Email', cell: (s) => s.user.email },
           { header: 'Phone', cell: (s) => s.phone ?? '—' },
           { header: 'Cohort', cell: (s) => s.cohort?.name ?? '—' },
+          ...(admin ? [{ header: 'Monthly discount', cell: (s) => kes(s.monthlyDiscount ?? 0) }] : []),
           { header: 'Instructor', cell: (s) => s.mentor?.name ?? '—' },
           {
             header: 'Status',
@@ -261,7 +264,14 @@ export default function Students() {
                 </select>
                 <button className="text-sm text-brand" onClick={() => {
                   setEditingId(s.id);
-                  setForm({ name: s.user.name, email: s.user.email, phone: s.phone ?? '', cohortId: '' });
+                  setForm({
+                    name: s.user.name,
+                    email: s.user.email,
+                    phone: s.phone ?? '',
+                    cohortId: '',
+                    monthlyDiscount: String(s.monthlyDiscount ?? 0),
+                    billingStarted: s.billingStarted,
+                  });
                   setMsg({ text: '', error: false });
                   setOpen(true);
                 }}>Edit details</button>
@@ -277,6 +287,24 @@ export default function Students() {
             <Field label="Full name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
             <Field label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
             <Field label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            {admin && (
+              <>
+                <Field
+                  label="Agreed monthly discount (KES, max 4,000)"
+                  type="number"
+                  min="0"
+                  max="4000"
+                  step="1"
+                  value={form.monthlyDiscount ?? '0'}
+                  disabled={Boolean(form.billingStarted)}
+                  onChange={(e) => setForm({ ...form, monthlyDiscount: e.target.value })}
+                />
+                <p className="-mt-2 mb-3 text-xs text-ink-soft">
+                  This discount stays the same for all four cohort months.
+                  {form.billingStarted && ' It is locked because monthly billing has started.'}
+                </p>
+              </>
+            )}
             {!editingId && (
               <Select label="Cohort" value={form.cohortId} onChange={(e) => setForm({ ...form, cohortId: e.target.value })}>
                 <option value="">None</option>
@@ -294,13 +322,14 @@ export default function Students() {
             <div className="space-y-4">
               <p className="text-sm text-ink-soft">
                 Upload an Excel (.xlsx) or CSV sheet with <strong>name</strong> and <strong>email</strong> columns.
-                Phone and cohort are optional; cohort values must match an existing cohort name.
+                Phone, cohort, and monthly discount are optional; discounts must be from KES 0 to KES 4,000.
+                Cohort values must match an existing cohort name.
               </p>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   className="btn-ghost"
-                  onClick={() => downloadCsv('modara-student-import-template.csv', ['name', 'email', 'phone', 'cohort'])}
+                  onClick={() => downloadCsv('modara-student-import-template.csv', ['name', 'email', 'phone', 'cohort', 'monthlyDiscount'])}
                 >
                   Download sheet template
                 </button>
@@ -336,7 +365,7 @@ export default function Students() {
                       <thead className="sticky top-0 bg-slate-50">
                         <tr>
                           <th className="p-2">Row</th><th className="p-2">Name</th><th className="p-2">Email</th>
-                          <th className="p-2">Cohort</th><th className="p-2">Check</th>
+                          <th className="p-2">Cohort</th><th className="p-2">Monthly discount</th><th className="p-2">Check</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -346,6 +375,7 @@ export default function Students() {
                             <td className="p-2">{row.name || '—'}</td>
                             <td className="p-2">{row.email || '—'}</td>
                             <td className="p-2">{row.cohortName || '—'}</td>
+                            <td className="p-2">{kes(row.monthlyDiscount)}</td>
                             <td className={`p-2 ${row.errors.length ? 'text-red-700' : 'text-emerald'}`}>
                               {row.errors.length ? row.errors.join('; ') : 'Ready'}
                             </td>

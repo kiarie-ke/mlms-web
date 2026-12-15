@@ -17,13 +17,26 @@ export default function Financials() {
   return (
     <>
       <PageHeader title="Financials" />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <Stat label="Registered students" value={data.registeredStudents} />
+        <Stat label="Expected programme revenue" value={kes(data.expectedProgrammeRevenue)} />
+        <Stat label="Programme discounts" value={kes(data.programmeDiscounts)} />
         <Stat label="Billed" value={kes(data.billed)} />
-        <Stat label="Discounts" value={kes(data.discounts)} />
         <Stat label="Collected" value={kes(data.collected)} />
-        <Stat label="Outstanding" value={kes(data.outstanding)} />
+        <Stat label="Remaining programme balance" value={kes(data.outstanding)} />
       </div>
-      <p className="mt-3 text-xs text-ink-soft">Current totals include active invoices only. Payments on voided invoices remain in archived history below.</p>
+      <p className="mt-3 text-xs text-ink-soft">Programme totals use the four-month fee less each student&apos;s agreed discount and recorded payments. Monthly carry-forward is shown separately. Payments on voided invoices remain in archived history below.</p>
+      <h2 className="mb-3 mt-8 text-lg font-semibold">Monthly payable and outstanding balances</h2>
+      <Table
+        rows={data.monthlyBalances}
+        empty="No automated monthly charges have been generated yet."
+        columns={[
+          { header: 'Month', cell: (row) => row.month },
+          { header: 'Monthly payable', cell: (row) => kes(row.payable) },
+          { header: 'Paid', cell: (row) => kes(row.paid) },
+          { header: 'Outstanding / credit', cell: (row) => kes(row.outstanding) },
+        ]}
+      />
       <h2 className="mb-3 mt-8 text-lg font-semibold">Active income by month</h2>
       <div className="card space-y-2">
         {data.monthly.map((m) => {

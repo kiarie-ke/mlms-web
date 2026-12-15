@@ -9,7 +9,8 @@ const METHODS = ['CASH', 'BANK', 'MPESA', 'OTHER'];
 const MONTHLY_FEE = 8000;
 const MAX_DISCOUNT = 4000;
 const monthlyTitle = (planTitle = 'Monthly tuition') => `${planTitle} - ${new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric' }).format(new Date())}`;
-const bal = (i) => i.amount - i.discount - i.paid;
+const payable = (i) => i.amount - i.discount + (i.carryForward ?? 0);
+const bal = (i) => payable(i) - i.paid;
 
 function playReceiptPrinterSound() {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -82,10 +83,12 @@ function ReceiptDialog({ receipt, onClose }) {
     ['STUDENT NAME', studentName],
     ['INVOICE AMOUNT (KSh)', kes(invoice.amount)],
     ['DISCOUNT GIVEN (KSh)', kes(invoice.discount)],
+    ...(invoice.billingMonth ? [['PREVIOUS BALANCE (KSh)', kes(invoice.carryForward)]] : []),
+    ...(invoice.billingMonth ? [['MONTHLY PAYABLE (KSh)', kes(payable(invoice))]] : []),
     ['AMOUNT RECEIVED (KSh)', kes(payment.amount)],
     ['MODE OF PAYMENT', payment.method],
     ['RECEIVED BY', payment.recordedBy?.name ?? '—'],
-    ['BALANCE AFTER PAYMENT (KSh)', kes(Math.max(0, invoice.amount - invoice.discount - invoice.paid))],
+    ['BALANCE AFTER PAYMENT (KSh)', kes(bal(invoice))],
   ];
 
   return (
@@ -136,14 +139,15 @@ function Student() {
   const { data, error } = useFetch('/fees/mine');
   const [receipt, setReceipt] = useState(null);
   if (!data) return <Loading error={error} />;
-  const owing = data.filter((i) => i.status !== 'VOID').reduce((s, i) => s + bal(i), 0);
+  const owing = data.filter((i) => i.status !== 'VOID').reduce((s, i) => s + i.amount - i.discount - i.paid, 0);
   return (
     <>
       <PageHeader title="My fees" />
-      <div className="mb-6 max-w-xs"><Stat label="Outstanding balance" value={kes(owing)} /></div>
+      <div className="mb-6 max-w-xs"><Stat label="Remaining programme balance" value={kes(owing)} /></div>
       <Table rows={data} columns={[
         { header: 'Invoice', cell: (i) => i.title },
-        { header: 'Amount', cell: (i) => kes(i.amount - i.discount) },
+        { header: 'Carried forward', cell: (i) => i.billingMonth ? kes(i.carryForward) : '—' },
+        { header: 'Monthly payable', cell: (i) => kes(payable(i)) },
         { header: 'Paid', cell: (i) => kes(i.paid) },
         { header: 'Balance', cell: (i) => kes(i.status === 'VOID' ? 0 : bal(i)) },
         { header: 'Due', cell: (i) => fmtDate(i.dueDate) },
@@ -231,8 +235,7 @@ function Admin() {
         <button className="btn-primary" onClick={() => open('invoice', { title: monthlyTitle(), amount: MONTHLY_FEE, discount: 0 })}>New invoice</button>
       </PageHeader>
       <p className="mb-4 rounded-xl border border-brand/15 bg-brand/5 px-4 py-3 text-sm text-ink-soft">
-        Monthly tuition is KES 8,000 per student. Discounts can be up to KES 4,000 per monthly invoice.
-        Admins create and assign each month&apos;s invoices manually.
+        Monthly tuition is KES 8,000 for four cohort months. Each student&apos;s agreed discount (up to KES 4,000) is applied automatically and stays fixed once billing begins. Unpaid balances and overpayments carry into the next month. Use manual invoices for other charges.
       </p>
       <div className="mb-4 flex gap-2">
         {['invoices', 'voided', 'plans'].map((t) => <button key={t} className={tab === t ? 'btn-primary' : 'btn-ghost'} onClick={() => setTab(t)}>{t === 'invoices' ? 'Active invoices' : t === 'voided' ? 'Voided history' : 'Fee plans'}</button>)}
@@ -245,7 +248,8 @@ function Admin() {
         <Table rows={visibleInvoices} columns={[
           { header: 'Student', cell: (i) => i.student.user.name },
           { header: 'Invoice', cell: (i) => i.title },
-          { header: 'Net', cell: (i) => kes(i.amount - i.discount) },
+          { header: 'Carried forward', cell: (i) => i.billingMonth ? kes(i.carryForward) : '—' },
+          { header: 'Monthly payable', cell: (i) => kes(payable(i)) },
           { header: 'Paid', cell: (i) => kes(i.paid) },
           { header: 'Last paid', cell: (i) => fmtDateOnly(i.payments?.[0]?.paidAt) },
           { header: 'Balance', cell: (i) => kes(i.status === 'VOID' ? 0 : bal(i)) },
@@ -253,13 +257,13 @@ function Admin() {
           { header: 'Status', cell: (i) => <Badge>{i.status}</Badge> },
           { header: 'Actions', cell: (i) => (
             <div className="flex gap-3 text-sm">
-              {i.status !== 'PAID' && i.status !== 'VOID' && <button className="text-brand" onClick={() => open('pay', { id: i.id, method: 'CASH', amount: bal(i), paidAt: todayDate })}>Record payment</button>}
+              {i.status !== 'PAID' && i.status !== 'VOID' && <button className="text-brand" onClick={() => open('pay', { id: i.id, method: 'CASH', amount: bal(i), paidAt: todayDate, monthlyBilling: Boolean(i.billingMonth) })}>Record payment</button>}
               {!!i.payments?.length && <button className="text-brand" onClick={() => setReceiptsFor(i)}>Receipts ({i.payments.length})</button>}
-              {i.status !== 'VOID' && <button className="text-brand" onClick={() => open('discount', { id: i.id, discount: i.discount })}>Discount</button>}
-              {i.status !== 'VOID' && i.paid === 0 && !i.payments?.length && ['UNPAID', 'OVERDUE'].includes(i.status) && (
+              {i.status !== 'VOID' && !i.billingMonth && <button className="text-brand" onClick={() => open('discount', { id: i.id, discount: i.discount })}>Discount</button>}
+              {i.status !== 'VOID' && !i.billingMonth && i.paid === 0 && !i.payments?.length && ['UNPAID', 'OVERDUE'].includes(i.status) && (
                 <button className="text-red-700" onClick={() => open('delete', { id: i.id, title: i.title })}>Delete</button>
               )}
-              {i.status !== 'VOID' && !(i.paid === 0 && !i.payments?.length && ['UNPAID', 'OVERDUE'].includes(i.status)) && (
+              {i.status !== 'VOID' && (i.billingMonth || !(i.paid === 0 && !i.payments?.length && ['UNPAID', 'OVERDUE'].includes(i.status))) && (
                 <button className="text-amber-700" onClick={() => open('voidInvoice', { id: i.id, title: i.title })}>Void</button>
               )}
             </div>
@@ -301,6 +305,11 @@ function Admin() {
             {['invoice', 'discount', 'assign'].includes(modal) && <Field label="Due date" type="date" value={form.dueDate ?? ''} onChange={set('dueDate')} />}
             {modal === 'pay' && (
               <>
+                {form.monthlyBilling && (
+                  <p className="mb-3 rounded-lg bg-brand/5 p-3 text-sm text-ink-soft">
+                    You may record more than this month&apos;s payable amount. Any overpayment will credit the next cohort month.
+                  </p>
+                )}
                 <Field label="Date paid" type="date" required value={form.paidAt ?? ''} onChange={set('paidAt')} />
                 <Select label="Method" value={form.method} onChange={set('method')}>{METHODS.map((m) => <option key={m}>{m}</option>)}</Select>
                 <Field label="Reference" value={form.reference ?? ''} onChange={set('reference')} />
