@@ -241,7 +241,7 @@ export default function GuardianDashboard() {
                     <div>
                       <p className="text-sm font-semibold text-ink">{invoice.title}</p>
                       <p className="mt-1 text-xs text-ink-soft">
-                        Due {fmtDate(invoice.dueDate)} · Paid {kes(invoice.paid)} of {kes(invoice.amount - invoice.discount)}
+                        Due {fmtDate(invoice.dueDate)} · Paid {kes(invoice.paid)} of {kes(invoice.amount - invoice.discount + (invoice.carryForward ?? 0))}
                       </p>
                     </div>
                     <Badge>{invoice.status}</Badge>
