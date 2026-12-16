@@ -4,6 +4,7 @@
 
 @layer base {
   html { @apply scroll-smooth; }
+  html.dark { color-scheme: dark; }
   body { @apply bg-offwhite font-sans text-ink antialiased; }
   h1, h2, h3, h4 { @apply font-display; }
   button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
@@ -18,6 +19,37 @@
   .label { @apply mb-1.5 block text-xs font-semibold text-ink-soft; }
   .th { @apply whitespace-nowrap px-4 py-3.5 text-left text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500 sm:px-5; }
   .td { @apply px-4 py-4 text-sm text-slate-700 sm:px-5; }
+}
+
+@layer base {
+  .dark body,
+  .dark .bg-offwhite { background-color: #0b1220; color: #e2e8f0; }
+  .dark .bg-white { background-color: #111c2c; }
+  .dark .bg-white\/90 { background-color: rgb(17 28 44 / 94%); }
+  .dark .bg-slate-50,
+  .dark .bg-slate-50\/80 { background-color: #172337; }
+  .dark .bg-slate-100 { background-color: #1e293b; }
+  .dark .bg-slate-200 { background-color: #334155; }
+  .dark .text-ink { color: #e2e8f0; }
+  .dark .text-ink-soft,
+  .dark .text-slate-500,
+  .dark .text-slate-600 { color: #a7b3c5; }
+  .dark .text-slate-700 { color: #cbd5e1; }
+  .dark .text-slate-400 { color: #94a3b8; }
+  .dark .border-line,
+  .dark .border-line\/80,
+  .dark .border-line\/70,
+  .dark .border-slate-200,
+  .dark .border-slate-300 { border-color: #29374a; }
+  .dark .divide-line > :not([hidden]) ~ :not([hidden]) { border-color: #29374a; }
+  .dark .card { border-color: #29374a; background-color: #111c2c; }
+  .dark .btn-ghost { border-color: #34445a; background-color: #172337; color: #e2e8f0; }
+  .dark .input { border-color: #34445a; background-color: #111c2c; color: #e2e8f0; }
+  .dark .th { color: #a7b3c5; }
+  .dark .td { color: #cbd5e1; }
+  .dark .hover\:bg-slate-50:hover { background-color: #1e293b; }
+  .dark .hover\:bg-slate-100:hover { background-color: #29374a; }
+  .dark .hover\:border-slate-300:hover { border-color: #64748b; }
 }
 
 .receipt-print-scene { position: relative; }

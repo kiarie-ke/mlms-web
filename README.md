@@ -15,6 +15,7 @@ React 18 and Vite frontend for the MODARA Learning Management System. Tailwind C
 - **Student:** Modular learning paths, code playground, assignment submissions, fee balance, and verifiable certificates.
 - **Interactive Code Playground:** In-browser Monaco editor with live HTML/CSS/JS preview and WebContainers.
 - **Installable PWA:** Works as a standalone desktop and mobile application via HTTPS.
+- **Dark mode:** Switch between light and dark themes from the workspace header; the choice is saved on this device.
 
 ## Live Application
 
