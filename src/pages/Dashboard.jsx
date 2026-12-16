@@ -2,7 +2,7 @@ import { useAuth } from '../lib/auth.jsx';
 import { Bar, Loading, PageHeader, Stat, useFetch } from '../components/ui.jsx';
 import { fmtDate, fmtDateTime } from '../lib/format.js';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, CalendarDays, ClipboardList, Megaphone } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CalendarDays, ClipboardList, Megaphone, Trophy } from 'lucide-react';
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -40,6 +40,43 @@ export default function Dashboard() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {data.cards.map((c) => <Stat key={c.label} {...c} />)}
           </div>
+          {data.leaderboard?.length > 0 && (
+            <section className="mt-8 card" aria-labelledby="leaderboard-heading">
+              <div className="mb-5 flex items-center justify-between gap-4">
+                <div>
+                  <h2 id="leaderboard-heading" className="flex items-center gap-2 font-display text-lg font-bold text-ink">
+                    <Trophy size={19} className="text-amber" /> Learner leaderboard
+                  </h2>
+                  <p className="mt-1 text-xs text-ink-soft">
+                    Top engagement based on completed lessons, submissions, quizzes, attendance, and discussions.
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-brand/10 px-3 py-1 text-xs font-bold text-brand">
+                  {data.leaderboardPeriod ?? 'Last 30 days'}
+                </span>
+              </div>
+              <div className="divide-y divide-line">
+                {data.leaderboard.map((entry) => (
+                  <div key={entry.studentId} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                    <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold ${
+                      entry.rank === 1 ? 'bg-amber/20 text-[#9a5a00]' : 'bg-slate-100 text-ink-soft'
+                    }`}>
+                      {entry.rank}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-ink">{entry.name}</p>
+                      <p className="mt-0.5 text-xs text-ink-soft">
+                        {entry.lessons} lessons · {entry.submissions} submissions · {entry.quizAttempts} quizzes
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-cyan/10 px-3 py-1.5 text-sm font-bold text-cyan">
+                      {entry.points} pts
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
           {user.role === 'STUDENT' && (
             <section className="mt-8 grid gap-6 xl:grid-cols-2" aria-label="Learning progress">
               <div className="card">
