@@ -10,7 +10,7 @@ React 18 and Vite frontend for the MODARA Learning Management System. Tailwind C
 
 ## Portals & Features
 
-- **Administrator:** Cohort management, admissions, automated four-month tuition billing, attendance tracking, and staff accounts. Each enrolled student has a fixed monthly discount of up to KES 4,000; unpaid balances and overpayments carry forward automatically.
+- **Administrator:** Cohort management, admissions, student registration details (parent and alternative phone, age, preferred study time), automated four-month tuition billing, attendance tracking, and staff accounts. Each enrolled student has a fixed monthly discount of up to KES 4,000; monthly arrears and overpayments carry forward, and programme balance is calculated from the agreed four-month fee less payments.
 - **Instructor:** Lesson notes with rich-text editor, assignments grading, quizzes, and cohort announcements.
 - **Student:** Modular learning paths, code playground, assignment submissions, fee balance, and verifiable certificates.
 - **Interactive Code Playground:** In-browser Monaco editor with live HTML/CSS/JS preview and WebContainers.

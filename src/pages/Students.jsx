@@ -7,7 +7,10 @@ import { Badge, Field, Loading, Modal, Notice, PageHeader, Select, Table, useFet
 import { errMsg, fmtDate, kes } from '../lib/format.js';
 
 const STATUSES = ['ACTIVE', 'SUSPENDED', 'GRADUATED', 'DEFERRED'];
-const empty = { name: '', email: '', phone: '', cohortId: '', monthlyDiscount: '0' };
+const empty = {
+  name: '', email: '', phone: '', parentPhone: '', age: '', preferredStudyTime: '',
+  cohortId: '', monthlyDiscount: '0',
+};
 const csvCell = (value) => {
   let text = String(value ?? '');
   if (/^\s*[=+\-@]/.test(text)) text = `'${text}`;
@@ -74,6 +77,9 @@ export default function Students() {
           name: form.name,
           email: form.email,
           phone: form.phone.trim() || null,
+          parentPhone: form.parentPhone.trim() || null,
+          age: form.age === '' ? null : Number(form.age),
+          preferredStudyTime: form.preferredStudyTime.trim() || null,
           monthlyDiscount: Number(form.monthlyDiscount),
         });
         setOpen(false);
@@ -81,7 +87,13 @@ export default function Students() {
         reload();
         return;
       }
-      const body = { ...form };
+      const body = {
+        ...form,
+        parentPhone: form.parentPhone.trim() || undefined,
+        age: form.age === '' ? undefined : Number(form.age),
+        preferredStudyTime: form.preferredStudyTime.trim() || undefined,
+        monthlyDiscount: Number(form.monthlyDiscount),
+      };
       if (!body.cohortId) delete body.cohortId;
       if (!body.phone) delete body.phone;
       const s = await api.post('/students', body);
@@ -126,11 +138,14 @@ export default function Students() {
     setImportError('');
     try {
       const result = await api.post('/students/import', {
-        rows: rows.map(({ rowNumber, name, email, phone, cohortId, monthlyDiscount }) => ({
+        rows: rows.map(({ rowNumber, name, email, phone, parentPhone, age, preferredStudyTime, cohortId, monthlyDiscount }) => ({
           rowNumber,
           name,
           email,
           phone,
+          parentPhone,
+          age,
+          preferredStudyTime,
           cohortId,
           monthlyDiscount,
         })),
@@ -244,7 +259,10 @@ export default function Students() {
           { header: 'Admission no', cell: (s) => s.admissionNo },
           { header: 'Name', cell: (s) => s.user.name },
           { header: 'Email', cell: (s) => s.user.email },
-          { header: 'Phone', cell: (s) => s.phone ?? '—' },
+          { header: 'Parent phone', cell: (s) => s.parentPhone ?? '—' },
+          { header: 'Alternative phone', cell: (s) => s.phone ?? '—' },
+          { header: 'Age', cell: (s) => s.age ?? '—' },
+          { header: 'Study time', cell: (s) => s.preferredStudyTime ?? '—' },
           { header: 'Cohort', cell: (s) => s.cohort?.name ?? '—' },
           ...(admin ? [{ header: 'Monthly discount', cell: (s) => kes(s.monthlyDiscount ?? 0) }] : []),
           { header: 'Instructor', cell: (s) => s.mentor?.name ?? '—' },
@@ -268,6 +286,9 @@ export default function Students() {
                     name: s.user.name,
                     email: s.user.email,
                     phone: s.phone ?? '',
+                    parentPhone: s.parentPhone ?? '',
+                    age: s.age === null ? '' : String(s.age ?? ''),
+                    preferredStudyTime: s.preferredStudyTime ?? '',
                     cohortId: '',
                     monthlyDiscount: String(s.monthlyDiscount ?? 0),
                     billingStarted: s.billingStarted,
@@ -286,7 +307,10 @@ export default function Students() {
           <form onSubmit={save}>
             <Field label="Full name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
             <Field label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-            <Field label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            <Field label="Alternative phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            <Field label="Parent's phone" value={form.parentPhone} onChange={(e) => setForm({ ...form, parentPhone: e.target.value })} />
+            <Field label="Age" type="number" min="1" max="120" step="1" value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })} />
+            <Field label="Preferred study time" value={form.preferredStudyTime} onChange={(e) => setForm({ ...form, preferredStudyTime: e.target.value })} />
             {admin && (
               <>
                 <Field
@@ -322,14 +346,15 @@ export default function Students() {
             <div className="space-y-4">
               <p className="text-sm text-ink-soft">
                 Upload an Excel (.xlsx) or CSV sheet with <strong>name</strong> and <strong>email</strong> columns.
-                Phone, cohort, and monthly discount are optional; discounts must be from KES 0 to KES 4,000.
+                Alternative phone, parent&apos;s phone, age, preferred study time, cohort, and monthly discount are optional.
+                Discounts must be from KES 0 to KES 4,000.
                 Cohort values must match an existing cohort name.
               </p>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   className="btn-ghost"
-                  onClick={() => downloadCsv('modara-student-import-template.csv', ['name', 'email', 'phone', 'cohort', 'monthlyDiscount'])}
+                  onClick={() => downloadCsv('modara-student-import-template.csv', ['name', 'email', 'alternativePhone', 'parentPhone', 'age', 'preferredStudyTime', 'cohort', 'monthlyDiscount'])}
                 >
                   Download sheet template
                 </button>
@@ -365,6 +390,8 @@ export default function Students() {
                       <thead className="sticky top-0 bg-slate-50">
                         <tr>
                           <th className="p-2">Row</th><th className="p-2">Name</th><th className="p-2">Email</th>
+                          <th className="p-2">Alternative phone</th><th className="p-2">Parent phone</th>
+                          <th className="p-2">Age</th><th className="p-2">Study time</th>
                           <th className="p-2">Cohort</th><th className="p-2">Monthly discount</th><th className="p-2">Check</th>
                         </tr>
                       </thead>
@@ -374,6 +401,10 @@ export default function Students() {
                             <td className="p-2">{row.rowNumber}</td>
                             <td className="p-2">{row.name || '—'}</td>
                             <td className="p-2">{row.email || '—'}</td>
+                            <td className="p-2">{row.phone || '—'}</td>
+                            <td className="p-2">{row.parentPhone || '—'}</td>
+                            <td className="p-2">{row.age ?? '—'}</td>
+                            <td className="p-2">{row.preferredStudyTime || '—'}</td>
                             <td className="p-2">{row.cohortName || '—'}</td>
                             <td className="p-2">{kes(row.monthlyDiscount)}</td>
                             <td className={`p-2 ${row.errors.length ? 'text-red-700' : 'text-emerald'}`}>

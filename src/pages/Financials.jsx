@@ -22,10 +22,10 @@ export default function Financials() {
         <Stat label="Expected programme revenue" value={kes(data.expectedProgrammeRevenue)} />
         <Stat label="Programme discounts" value={kes(data.programmeDiscounts)} />
         <Stat label="Billed" value={kes(data.billed)} />
-        <Stat label="Collected" value={kes(data.collected)} />
-        <Stat label="Remaining programme balance" value={kes(data.outstanding)} />
+        <Stat label="Programme payments received" value={kes(data.programmePayments)} />
+        <Stat label="Remaining programme balance" value={kes(data.remainingProgrammeBalance)} />
       </div>
-      <p className="mt-3 text-xs text-ink-soft">Programme totals use the four-month fee less each student&apos;s agreed discount and recorded payments. Monthly carry-forward is shown separately. Payments on voided invoices remain in archived history below.</p>
+      <p className="mt-3 text-xs text-ink-soft">Programme balance is the four-month fee less each student&apos;s agreed discount and payments recorded on monthly tuition invoices. Monthly carry-forward is shown separately. Payments on voided invoices remain in archived history below.</p>
       <h2 className="mb-3 mt-8 text-lg font-semibold">Monthly payable and outstanding balances</h2>
       <Table
         rows={data.monthlyBalances}

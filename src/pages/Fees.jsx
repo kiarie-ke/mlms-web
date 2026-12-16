@@ -137,13 +137,13 @@ function ReceiptDialog({ receipt, onClose }) {
 
 function Student() {
   const { data, error } = useFetch('/fees/mine');
+  const programmeSummary = useFetch('/fees/mine/summary');
   const [receipt, setReceipt] = useState(null);
-  if (!data) return <Loading error={error} />;
-  const owing = data.filter((i) => i.status !== 'VOID').reduce((s, i) => s + i.amount - i.discount - i.paid, 0);
+  if (!data || !programmeSummary.data) return <Loading error={error || programmeSummary.error} />;
   return (
     <>
       <PageHeader title="My fees" />
-      <div className="mb-6 max-w-xs"><Stat label="Remaining programme balance" value={kes(owing)} /></div>
+      <div className="mb-6 max-w-xs"><Stat label="Remaining programme balance" value={kes(programmeSummary.data.remainingBalance)} /></div>
       <Table rows={data} columns={[
         { header: 'Invoice', cell: (i) => i.title },
         { header: 'Carried forward', cell: (i) => i.billingMonth ? kes(i.carryForward) : '—' },
