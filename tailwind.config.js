@@ -1,5 +1,6 @@
 /** MODARA tokens, taken from the marketing site (mmd/src/index.css). */
 export default {
+  darkMode: 'class',
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {

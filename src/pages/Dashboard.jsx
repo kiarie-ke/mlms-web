@@ -2,7 +2,7 @@ import { useAuth } from '../lib/auth.jsx';
 import { Bar, Loading, PageHeader, Stat, useFetch } from '../components/ui.jsx';
 import { fmtDate, fmtDateTime } from '../lib/format.js';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, CalendarDays, ClipboardList, Megaphone, Trophy } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Award, CalendarDays, ClipboardList, Flame, LockKeyhole, Megaphone, Trophy } from 'lucide-react';
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -40,6 +40,71 @@ export default function Dashboard() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {data.cards.map((c) => <Stat key={c.label} {...c} />)}
           </div>
+          {user.role === 'STUDENT' && data.engagement && (
+            <section className="mt-8" aria-labelledby="engagement-heading">
+              <div className="mb-4">
+                <h2 id="engagement-heading" className="font-display text-lg font-bold text-ink">Your learning streak & badges</h2>
+                <p className="mt-1 text-xs text-ink-soft">
+                  Keep learning through lessons, assignments, quizzes, class attendance, and discussions to earn badges.
+                </p>
+              </div>
+              <div className="grid gap-4 lg:grid-cols-[minmax(13rem,0.7fr)_2fr]">
+                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber/20 via-orange-100 to-white p-5 shadow-sm dark:from-amber/15 dark:via-slate-800 dark:to-slate-900">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-12 w-12 place-items-center rounded-2xl bg-amber/20 text-amber">
+                      <Flame size={25} />
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">Current streak</p>
+                      <p className="font-display text-3xl font-bold text-ink">
+                        {data.engagement.currentStreak} <span className="text-base font-semibold">days</span>
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-4 text-xs leading-5 text-ink-soft">
+                    Complete a lesson, submit work, take a quiz, attend class, or contribute to a discussion to keep your streak going.
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {data.engagement.badges.map((badge) => (
+                    <article
+                      key={badge.id}
+                      className={`rounded-2xl border p-4 ${
+                        badge.earned
+                          ? 'border-amber/30 bg-amber/10'
+                          : 'border-line bg-white'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${
+                          badge.earned ? 'bg-amber/20 text-[#9a5a00]' : 'bg-slate-100 text-ink-soft'
+                        }`}>
+                          {badge.earned ? <Award size={18} /> : <LockKeyhole size={16} />}
+                        </span>
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-bold text-ink">{badge.title}</h3>
+                          <p className="mt-1 text-xs leading-4 text-ink-soft">{badge.description}</p>
+                        </div>
+                      </div>
+                      {!badge.earned && (
+                        <div className="mt-3">
+                          <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className="h-full rounded-full bg-brand transition-all"
+                              style={{ width: `${Math.round((badge.progress / badge.target) * 100)}%` }}
+                            />
+                          </div>
+                          <p className="mt-1 text-right text-[10px] font-semibold text-ink-soft">
+                            {badge.progress}/{badge.target}
+                          </p>
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
           {data.leaderboard?.length > 0 && (
             <section className="mt-8 card" aria-labelledby="leaderboard-heading">
               <div className="mb-5 flex items-center justify-between gap-4">
