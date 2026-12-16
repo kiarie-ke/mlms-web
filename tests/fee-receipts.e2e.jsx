@@ -21,7 +21,8 @@ vi.mock('../src/components/ui.jsx', async (importOriginal) => {
     useFetch: (path) => ({
       data: path === '/fees' || path === '/fees/mine'
         ? mocks.invoices
-        : path === '/financials' ? mocks.financials : [],
+        : path === '/financials' ? mocks.financials
+          : path === '/fees/mine/summary' ? { remainingBalance: 7500 } : [],
       error: '',
       reload: vi.fn(),
     }),
@@ -130,10 +131,12 @@ describe('fee receipts', () => {
       billed: 0,
       discounts: 0,
       collected: 0,
+      programmePayments: 0,
       outstanding: 0,
       registeredStudents: 0,
       programmeDiscounts: 0,
       expectedProgrammeRevenue: 0,
+      remainingProgrammeBalance: 0,
       monthly: [],
       monthlyBalances: [],
       transactions: [],
