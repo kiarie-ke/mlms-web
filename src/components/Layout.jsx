@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Bell, Download, LogOut, Menu, MessageSquare, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { Bell, Download, LogOut, Menu, MessageSquare, Moon, PanelLeftClose, PanelLeftOpen, Sun, X } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { navItems } from '../lib/nav.js';
 import { api } from '../lib/api.js';
@@ -9,6 +9,18 @@ import { Modal } from './ui.jsx';
 import packageJson from '../../package.json';
 
 const INSTALL_PROMPT_DISMISSED_KEY = 'mlms-install-prompt-dismissed';
+const THEME_KEY = 'mlms-theme';
+
+function getSavedTheme() {
+  try {
+    const darkMode = window.localStorage.getItem(THEME_KEY) === 'dark';
+    document.documentElement.classList.toggle('dark', darkMode);
+    return darkMode;
+  } catch (error) {
+    console.error('Could not read theme preference', error);
+    return false;
+  }
+}
 
 function isIOSDevice() {
   return /iPhone|iPad|iPod/.test(navigator.userAgent)
@@ -36,6 +48,7 @@ export default function Layout() {
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [open, setOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [darkMode, setDarkMode] = useState(getSavedTheme);
   const [installEvt, setInstallEvt] = useState(null);
   const [installPromptOpen, setInstallPromptOpen] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
@@ -45,6 +58,14 @@ export default function Layout() {
   ));
   const hasNotifications = items.some(({ key }) => key === 'notifications');
   const hasMessages = items.some(({ key }) => key === 'messages');
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      window.localStorage.setItem(THEME_KEY, darkMode ? 'dark' : 'light');
+    } catch (error) {
+      console.error('Could not save theme preference', error);
+    }
+  }, [darkMode]);
   useEffect(() => {
     const iosInstallAvailable = isIOSDevice() && !isInstalledApp();
     setIsIOS(iosInstallAvailable);
@@ -203,6 +224,16 @@ export default function Layout() {
             </div>
           </div>
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setDarkMode((current) => !current)}
+              aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-pressed={darkMode}
+              title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-white text-ink-soft transition hover:border-brand/30 hover:text-brand"
+            >
+              {darkMode ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
             {hasNotifications && (
               <Link to="/notifications" aria-label={unread ? `${unread} unread notifications` : 'Notifications'} className="relative grid h-10 w-10 place-items-center rounded-xl border border-line bg-white text-ink-soft transition hover:border-brand/30 hover:text-brand">
                 <Bell size={18} />
