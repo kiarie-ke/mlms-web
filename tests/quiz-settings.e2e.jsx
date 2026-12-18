@@ -4,10 +4,16 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom';
 import Quizzes from '../src/pages/Quizzes.jsx';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), del: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  get: vi.fn(),
+  post: vi.fn(),
+  patch: vi.fn(),
+  del: vi.fn(),
+  quizData: [],
+}));
 
 vi.mock('../src/lib/api.js', () => ({
-  api: { get: mocks.get, post: mocks.post, del: mocks.del },
+  api: { get: mocks.get, post: mocks.post, patch: mocks.patch, del: mocks.del },
 }));
 
 vi.mock('../src/lib/auth.jsx', () => ({
@@ -24,7 +30,7 @@ vi.mock('../src/components/ui.jsx', async (importOriginal) => {
     ...actual,
     useFetch: (path) => ({
       data: path === '/quizzes'
-        ? []
+        ? mocks.quizData
         : path === '/cohorts'
           ? [{ id: 'cohort-1', courseId: 'course-1', name: 'Cohort 1', course: { title: 'Computing' } }]
           : null,
@@ -73,6 +79,9 @@ describe('quiz timing and attempt settings', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Attempts allowed per learner' }), {
       target: { value: '2' },
     });
+    fireEvent.click(screen.getByRole('checkbox', {
+      name: 'Allow students to review correct answers after submission',
+    }));
     fireEvent.click(screen.getByRole('button', { name: 'Publish quiz' }));
 
     await waitFor(() => {
@@ -80,7 +89,32 @@ describe('quiz timing and attempt settings', () => {
         timeLimitSeconds: 1200,
         maxAttempts: 2,
         questionBankIds: ['question-1'],
+        reviewEnabled: true,
       }));
+    });
+  });
+
+  it('lets staff enable answer reviews for an already-published quiz', async () => {
+    mocks.quizData = [{
+      id: 'quiz-1',
+      title: 'Computer basics test',
+      description: '',
+      moduleId: null,
+      module: null,
+      questionCount: 1,
+      createdAt: '2026-12-18T07:00:00.000Z',
+      reviewEnabled: false,
+      _count: { attempts: 2 },
+    }];
+    mocks.patch.mockResolvedValue({ id: 'quiz-1', reviewEnabled: true });
+    render(<MemoryRouter><Quizzes /></MemoryRouter>);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enable answer review' }));
+
+    await waitFor(() => {
+      expect(mocks.patch).toHaveBeenCalledWith('/quizzes/quiz-1/review-settings', {
+        reviewEnabled: true,
+      });
     });
   });
 });
