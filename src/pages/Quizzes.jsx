@@ -444,6 +444,8 @@ export default function Quizzes() {
   const [building, setBuilding] = useState(false);
   const [attempts, setAttempts] = useState(null);
   const [reviewing, setReviewing] = useState(null);
+  const [reviewSettingsError, setReviewSettingsError] = useState('');
+  const [updatingReviewId, setUpdatingReviewId] = useState(null);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 30000);
@@ -454,6 +456,20 @@ export default function Quizzes() {
 
   const showAttempts = async (q) =>
     setAttempts({ quiz: q, rows: await api.get(`/quizzes/${q.id}/attempts`) });
+  const toggleReview = async (quiz) => {
+    setReviewSettingsError('');
+    setUpdatingReviewId(quiz.id);
+    try {
+      await api.patch(`/quizzes/${quiz.id}/review-settings`, {
+        reviewEnabled: !quiz.reviewEnabled,
+      });
+      reload();
+    } catch (err) {
+      setReviewSettingsError(errMsg(err));
+    } finally {
+      setUpdatingReviewId(null);
+    }
+  };
   const remove = async (q) => {
     if (!await confirm({
       title: 'Delete quiz?',
@@ -517,6 +533,17 @@ export default function Quizzes() {
                   <button className="text-brand" onClick={() => showAttempts(q)}>
                     Results
                   </button>
+                  <button
+                    className="text-brand"
+                    disabled={updatingReviewId === q.id}
+                    onClick={() => toggleReview(q)}
+                  >
+                    {updatingReviewId === q.id
+                      ? 'Saving…'
+                      : q.reviewEnabled
+                        ? 'Disable answer review'
+                        : 'Enable answer review'}
+                  </button>
                   <button className="text-red-600" onClick={() => remove(q)}>
                     Delete
                   </button>
@@ -538,6 +565,7 @@ export default function Quizzes() {
           },
         ]}
       />
+      {staff && <Notice error>{reviewSettingsError}</Notice>}
       {taking && (
         <Take
           id={taking}
