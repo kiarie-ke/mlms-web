@@ -49,7 +49,10 @@ describe('login and role routes', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
+    const heading = new Date() < new Date(2027, 0, 7)
+      ? 'Happy holidays, welcome back'
+      : 'Welcome back';
+    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
     expect(screen.getAllByText(/v0\.1\.0/).length).toBeGreaterThan(0);
   });
 

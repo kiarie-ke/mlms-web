@@ -21,6 +21,81 @@
   .td { @apply px-4 py-4 text-sm text-slate-700 sm:px-5; }
 }
 
+.holiday-decor {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.holiday-lights {
+  position: absolute;
+  z-index: 1;
+  top: 0.8rem;
+  left: 0;
+  width: 100%;
+  height: 2rem;
+}
+.holiday-lights::before {
+  position: absolute;
+  top: 0.1rem;
+  right: -2%;
+  left: -2%;
+  height: 1rem;
+  border-top: 2px solid rgb(20 30 25 / 75%);
+  border-radius: 50%;
+  content: "";
+}
+.holiday-lights span {
+  position: absolute;
+  top: 0.15rem;
+  width: 0.62rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  transform: translateX(-50%);
+  animation: holiday-glow 3.8s ease-in-out infinite alternate;
+}
+.holiday-lights span:nth-child(3n + 1) {
+  background: #F2B544;
+  box-shadow: 0 0 0.55rem 0.15rem rgb(242 181 68 / 75%);
+}
+.holiday-lights span:nth-child(3n + 2) {
+  background: #DC3C32;
+  box-shadow: 0 0 0.55rem 0.15rem rgb(220 60 50 / 75%);
+}
+.holiday-lights span:nth-child(3n) {
+  background: #F8F0D2;
+  box-shadow: 0 0 0.55rem 0.15rem rgb(248 240 210 / 75%);
+}
+.holiday-snow {
+  position: absolute;
+  inset: 2rem 0 0;
+}
+.holiday-snow span {
+  position: absolute;
+  top: -1rem;
+  color: #F8F0D2;
+  font-size: 0.7rem;
+  opacity: 0.75;
+  text-shadow: 0 0 0.3rem rgb(255 255 255 / 55%);
+  animation: holiday-snowfall linear infinite;
+}
+.holiday-snow span::before {
+  content: "❄";
+}
+@keyframes holiday-glow {
+  from { opacity: 0.65; filter: brightness(0.85); }
+  to { opacity: 1; filter: brightness(1.25); }
+}
+@keyframes holiday-snowfall {
+  from { transform: translate3d(0, -2vh, 0) rotate(0deg); }
+  to { transform: translate3d(1.5rem, 105vh, 0) rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .holiday-lights span,
+  .holiday-snow span { animation: none; }
+}
+
 @layer base {
   .dark body,
   .dark .bg-offwhite { background-color: #0b1220; color: #e2e8f0; }
