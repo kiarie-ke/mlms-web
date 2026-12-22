@@ -21,11 +21,23 @@ function LoginLogo({ festive, mobile = false }) {
           aria-hidden="true"
           focusable="false"
           viewBox="0 0 48 48"
-          className="login-christmas-cap absolute -left-[35%] -top-[35%] z-10 w-[45%] -rotate-[20deg]"
+          className="login-christmas-cap absolute -left-[18%] -top-[25%] z-10 w-[75%] -rotate-[20deg]"
         >
-          <path d="M7 34C12 18 24 7 38 5C36 18 29 29 17 35Z" fill="#B3261E" />
-          <path d="M5 33C9 31 13 32 17 34.5C21 37 26 36.5 30 34L28.5 39C24 41.5 18 40.5 14 38C10 35.5 7 35.5 4 38Z" fill="#FFFFFF" />
-          <circle cx="39" cy="6" r="5" fill="#FFFFFF" />
+          <path
+            d="M6 32C12 18 25 8 39 5C37 18 29 29 17 35C12 37 8 36 6 32Z"
+            fill="#B3261E"
+            stroke="#8F1D18"
+            strokeLinejoin="round"
+            strokeWidth="1.5"
+          />
+          <path
+            d="M4 32C9 30 13 31 18 34C23 37 28 35 32 32L30 39C25 42 19 41 14 38C10 35 7 36 3 38Z"
+            fill="#FFFFFF"
+            stroke="#0F3D2E"
+            strokeLinejoin="round"
+            strokeWidth="1"
+          />
+          <circle cx="39" cy="6" r="5" fill="#FFFFFF" stroke="#0F3D2E" strokeWidth="1.5" />
         </svg>
       )}
     </span>
