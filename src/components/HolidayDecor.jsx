@@ -20,3 +20,31 @@ export default function HolidayDecor() {
     </div>
   );
 }
+
+export function MobileHolidayDecor() {
+  return (
+    <div className="mobile-holiday-decor" aria-hidden="true">
+      <div className="mobile-holiday-lights">
+        {Array.from({ length: 9 }, (_, index) => (
+          <span key={index} style={{ left: `${5 + (index / 8) * 90}%` }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function MobileHolidaySnow() {
+  return (
+    <div className="mobile-holiday-snow" aria-hidden="true">
+      {Array.from({ length: 12 }, (_, index) => (
+        <span
+          key={index}
+          style={{
+            left: `${8 + (index / 11) * 84}%`,
+            animationDelay: `${-((index * 3) % 8)}s`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}

@@ -2,9 +2,35 @@ import { useState } from 'react';
 import { ArrowRight, BookOpen, Code2, GraduationCap, Sparkles } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { Field } from '../components/ui.jsx';
-import HolidayDecor from '../components/HolidayDecor.jsx';
+import HolidayDecor, { MobileHolidayDecor, MobileHolidaySnow } from '../components/HolidayDecor.jsx';
 import { Link } from 'react-router-dom';
 import packageJson from '../../package.json';
+
+function LoginLogo({ festive, mobile = false }) {
+  return (
+    <span className="relative inline-flex shrink-0">
+      <img
+        src="/logo.png"
+        alt=""
+        className={mobile
+          ? 'h-11 w-11 rounded-xl bg-white shadow-sm ring-1 ring-line'
+          : 'h-12 w-12 rounded-xl bg-white p-1 shadow-lg'}
+      />
+      {festive && (
+        <svg
+          aria-hidden="true"
+          focusable="false"
+          viewBox="0 0 48 48"
+          className="login-christmas-cap absolute -left-[35%] -top-[35%] z-10 w-[45%] -rotate-[20deg]"
+        >
+          <path d="M7 34C12 18 24 7 38 5C36 18 29 29 17 35Z" fill="#B3261E" />
+          <path d="M5 33C9 31 13 32 17 34.5C21 37 26 36.5 30 34L28.5 39C24 41.5 18 40.5 14 38C10 35.5 7 35.5 4 38Z" fill="#FFFFFF" />
+          <circle cx="39" cy="6" r="5" fill="#FFFFFF" />
+        </svg>
+      )}
+    </span>
+  );
+}
 
 export default function Login() {
   const festive = new Date() < new Date(2027, 0, 7);
@@ -28,7 +54,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-white md:grid md:h-screen md:min-h-0 md:grid-cols-[0.95fr_1.05fr] md:overflow-hidden">
+    <div className="min-h-screen overflow-x-clip bg-white md:grid md:h-screen md:min-h-0 md:grid-cols-[0.95fr_1.05fr] md:overflow-hidden">
       <aside className="relative hidden min-h-screen flex-col overflow-hidden bg-gradient-to-br from-navy via-[#0B1C32] to-[#123A64] px-8 py-5 text-white md:flex md:h-screen md:min-h-0 xl:px-12">
         <img src="/images/login-classroom.jpg" alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
         <div className={`pointer-events-none absolute inset-0 ${festive ? 'bg-[#0F3D2E]/[0.35]' : 'bg-black/50'}`} />
@@ -36,7 +62,7 @@ export default function Login() {
         <div className="pointer-events-none absolute -right-32 -top-20 h-96 w-96 rounded-full border-[54px] border-white/[0.035]" />
         <div className="pointer-events-none absolute -bottom-44 -left-36 h-[28rem] w-[28rem] rounded-full bg-brand/20 blur-3xl" />
         <div className="relative z-10 flex items-center gap-3">
-          <img src="/logo.png" alt="" className="h-12 w-12 rounded-xl bg-white p-1 shadow-lg" />
+          <LoginLogo festive={festive} />
           <div>
             <p className="font-display text-lg font-bold tracking-wide">MODARA</p>
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">Learning portal</p>
@@ -77,15 +103,23 @@ export default function Login() {
         </div>
       </aside>
 
-      <main className="flex min-h-screen flex-col px-6 pt-6 pb-6 sm:px-12 md:h-screen md:min-h-0 md:justify-center md:overflow-y-auto md:px-14 md:py-6 xl:px-20">
-        <div className="mb-6 flex flex-col items-center gap-2 text-center md:hidden">
-          <img src="/logo.png" alt="" className="h-11 w-11 rounded-xl bg-white shadow-sm ring-1 ring-line" />
+      <main className={`relative flex min-h-screen flex-col px-6 pb-6 sm:px-12 md:h-screen md:min-h-0 md:justify-center md:overflow-y-auto md:px-14 md:py-6 xl:px-20 ${
+        festive ? 'pt-14 md:pt-6' : 'pt-6'
+      }`}>
+        {festive && <MobileHolidayDecor />}
+        <div className="relative z-10 mb-6 flex flex-col items-center gap-2 text-center md:hidden">
+          <LoginLogo festive={festive} mobile />
           <div>
             <p className="font-display text-base font-bold tracking-wide text-ink">MODARA</p>
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-soft">Learning portal</p>
+            {festive && (
+              <p className="mt-2 inline-flex rounded-full bg-[#0F3D2E] px-3 py-1 text-[10px] font-semibold text-[#F2B544]">
+                Merry Christmas from MODARA
+              </p>
+            )}
           </div>
         </div>
-        <div className="mx-auto w-full max-w-md md:my-auto">
+        <div className="relative z-10 mx-auto w-full max-w-md md:my-auto">
           <div className="mb-6 text-center md:mb-7">
             <div className="mx-auto mb-5 hidden h-14 w-14 place-items-center rounded-2xl bg-brand/10 text-brand md:grid">
               <GraduationCap size={28} strokeWidth={1.8} />
@@ -123,9 +157,10 @@ export default function Login() {
             </a>
           </div>
           <div className="mt-8 flex items-center justify-center gap-2 text-xs text-slate-500">
-            <span>A supportive space to learn, practice, and grow.</span>
+            <span>{festive ? 'Rest well. Build something new in January.' : 'A supportive space to learn, practice, and grow.'}</span>
             <span aria-label={`Version ${packageJson.version}`} className="text-slate-400">· v{packageJson.version}</span>
           </div>
+          {festive && <MobileHolidaySnow />}
         </div>
       </main>
     </div>
