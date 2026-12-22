@@ -20,10 +20,13 @@ describe('login holiday theme', () => {
     const view = render(<MemoryRouter><Login /></MemoryRouter>);
 
     expect(screen.getByRole('heading', { name: 'Happy holidays, welcome back' })).toBeInTheDocument();
-    expect(screen.getByText('Merry Christmas from MODARA')).toBeInTheDocument();
-    expect(screen.getByText('Rest well. Build something new in January.')).toBeInTheDocument();
+    expect(screen.getAllByText('Merry Christmas from MODARA')).toHaveLength(2);
+    expect(screen.getAllByText('Rest well. Build something new in January.')).toHaveLength(2);
     expect(document.querySelectorAll('.holiday-snow span')).toHaveLength(28);
+    expect(document.querySelectorAll('.mobile-holiday-lights span')).toHaveLength(9);
+    expect(document.querySelectorAll('.mobile-holiday-snow span')).toHaveLength(12);
     expect(document.querySelector('.holiday-decor')).toHaveAttribute('aria-hidden', 'true');
+    expect(document.querySelectorAll('.login-christmas-cap[aria-hidden="true"]')).toHaveLength(2);
 
     vi.setSystemTime(new Date(2027, 0, 7, 0, 0, 0));
     view.rerender(<MemoryRouter><Login /></MemoryRouter>);
